@@ -155,21 +155,31 @@
       </div>
     </div>
 
-    <!-- TAB PENGATURAN (Nama, Bahasa, Suara Custom, Background & File Audio) -->
+    <!-- TAB PENGATURAN -->
     <div id="tabSettings" class="hidden">
       <div class="box">
-        <h3>Nama & Bahasa</h3>
+        <h3>Nama & Bahasa AI</h3>
         <div class="row">
           <input type="text" id="userNameInput" placeholder="Nama kamu (misal: Bos)">
           <input type="text" id="aiNameInput" placeholder="Nama AI (misal: Jarvis)">
         </div>
         <div class="row">
-          <span class="slider-label">Bahasa:</span>
+          <span class="slider-label">Bahasa AI:</span>
           <select id="langSelect">
             <option value="id-ID">Bahasa Indonesia</option>
             <option value="en-US">English</option>
             <option value="ja-JP">日本語 (Jepang)</option>
           </select>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Otak AI (Opsional - Biar Bisa Jawab Apapun)</h3>
+        <div class="row">
+          <input type="password" id="apiKeyInput" placeholder="Tempel API Key Gemini di sini">
+        </div>
+        <div style="font-size:0.72rem; color:#94a3b8;">
+          Disimpan di HP kamu saja (localStorage). Kalau diisi, pertanyaan bebas akan dijawab langsung oleh AI.
         </div>
       </div>
 
@@ -280,6 +290,7 @@
     const userNameInput = document.getElementById('userNameInput');
     const aiNameInput = document.getElementById('aiNameInput');
     const langSelect = document.getElementById('langSelect');
+    const apiKeyInput = document.getElementById('apiKeyInput');
     const voiceSelect = document.getElementById('voiceSelect');
     const pitchRange = document.getElementById('pitchRange');
     const rateRange = document.getElementById('rateRange');
@@ -292,6 +303,7 @@
     let userName = localStorage.getItem('asistenUserName') || 'Bos';
     let aiName = localStorage.getItem('asistenAiName') || 'Jarvis';
     let savedLang = localStorage.getItem('asistenLang') || 'id-ID';
+    let savedApiKey = localStorage.getItem('asistenGeminiKey') || '';
     let savedVoiceName = localStorage.getItem('asistenVoiceName') || '';
     let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.0;
     let savedRate = parseFloat(localStorage.getItem('asistenRate')) || 1.0;
@@ -299,6 +311,7 @@
     userNameInput.value = userName;
     aiNameInput.value = aiName;
     langSelect.value = savedLang;
+    apiKeyInput.value = savedApiKey;
     pitchRange.value = savedPitch;
     rateRange.value = savedRate;
     pitchVal.textContent = savedPitch;
@@ -308,7 +321,7 @@
     pitchRange.addEventListener('input', () => pitchVal.textContent = pitchRange.value);
     rateRange.addEventListener('input', () => rateVal.textContent = rateRange.value);
 
-    // Load Suara Custom sesuai Bahasa
+    // Load Suara Custom sesuai Bahasa AI
     let availableVoices = [];
     function populateVoices() {
       availableVoices = window.speechSynthesis.getVoices();
@@ -415,55 +428,211 @@
     }
     renderMemories();
 
+    // Ambil Cuaca Real-Time (Open-Meteo, Gratis Tanpa API Key)
+    async function getWeather() {
+      const fallbackCoords = { lat: -6.5971, lon: 106.8060, city: 'Bogor' };
+      const fetchWeather = async (lat, lon, cityLabel) => {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=Asia%2FJakarta`);
+        const data = await res.json();
+        const cw = data.current_weather;
+        const temp = cw.temperature;
+        const code = cw.weathercode;
+        let descId = 'cerah', descEn = 'clear', descJp = '晴れ';
+        if (code >= 1 && code <= 3) { descId = 'berawan'; descEn = 'cloudy'; descJp = 'くもり'; }
+        else if (code >= 51 && code <= 67) { descId = 'hujan'; descEn = 'rainy'; descJp = '雨'; }
+        else if (code >= 80) { descId = 'hujan deras'; descEn = 'heavy rain'; descJp = '大雨'; }
+
+        return savedLang === 'en-US'
+          ? `The weather in ${cityLabel} is currently ${descEn} with a temperature of ${temp}°C.`
+          : savedLang === 'ja-JP'
+          ? `${cityLabel}の現在の天気は${descJp}、気温は${temp}度です。`
+          : `Cuaca di ${cityLabel} sekarang ${descId} dengan suhu sekitar ${temp}°C.`;
+      };
+
+      try {
+        statusText.textContent = 'Mengecek cuaca...';
+        const pos = await new Promise((resolve, reject) => {
+          if (!navigator.geolocation) return reject();
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+        });
+        return await fetchWeather(pos.coords.latitude, pos.coords.longitude, 'lokasimu');
+      } catch (e) {
+        try {
+          return await fetchWeather(fallbackCoords.lat, fallbackCoords.lon, fallbackCoords.city);
+        } catch (err) {
+          return savedLang === 'en-US' ? 'Sorry, I could not fetch the weather right now.' :
+                 savedLang === 'ja-JP' ? 'すみません、今天気を取得できませんでした。' :
+                 'Maaf, gagal mengambil data cuaca sekarang.';
+        }
+      } finally {
+        statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
+      }
+    }
+
+    // Tanya ke Otak AI (Gemini API jika API Key diisi di Pengaturan)
+    async function askGemini(question) {
+      if (!savedApiKey) return null;
+      statusText.textContent = 'Berpikir...';
+      const langInstruction = savedLang === 'en-US' ? 'Reply in English.' :
+                              savedLang === 'ja-JP' ? 'Reply in Japanese.' :
+                              'Jawab dalam Bahasa Indonesia yang santai dan ringkas.';
+      const memText = memories.length > 0 ? `Memori tentang user: ${memories.join('; ')}.` : '';
+      const systemPrompt = `Kamu adalah ${aiName}, asisten pribadi untuk ${userName}. ${memText} Aplikasi yang bisa kamu buka: WhatsApp, Instagram, TikTok, Spotify, YouTube. ${langInstruction} Jawab singkat dan jelas (maksimal 2-3 kalimat agar enak dibacakan suara).`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(savedApiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nPertanyaan user: ${question}` }] }]
+          })
+        });
+        const data = await res.json();
+        const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        return answer ? answer.trim() : null;
+      } catch (err) {
+        return null;
+      } finally {
+        statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
+      }
+    }
+
     function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
     let lastUserSpeech = '';
 
-    function processCommand(cmd) {
+    async function processCommand(cmd) {
       const text = cmd.toLowerCase();
       addMessage('user', cmd);
 
       // Catat Memory / Simpan Obrolan
       if (text.includes('catat memory') || text.includes('catat memori') || text.includes('remember that')) {
         const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
-        if (fact) { memories.push(fact); saveMemories(); reply(savedLang === 'en-US' ? 'Saved to memory.' : savedLang === 'ja-JP' ? '記憶に保存しました。' : `Siap ${userName}, dicatat ke memory.`); }
+        if (fact) {
+          memories.push(fact);
+          saveMemories();
+          reply(
+            savedLang === 'en-US' ? 'Saved to memory.' :
+            savedLang === 'ja-JP' ? '記憶に保存しました。' :
+            `Siap ${userName}, dicatat ke memory.`
+          );
+        }
         return;
       }
       if (text.includes('simpan obrolan ini') || text.includes('simpen obrolan ini')) {
-        if (lastUserSpeech) { memories.push(lastUserSpeech); saveMemories(); reply(`Obrolan tadi sudah disimpan.`); }
-        else { reply(`Belum ada obrolan sebelumnya.`); }
+        if (lastUserSpeech) {
+          memories.push(lastUserSpeech);
+          saveMemories();
+          reply(
+            savedLang === 'en-US' ? 'Last message saved.' :
+            savedLang === 'ja-JP' ? 'さっきの会話を保存しました。' :
+            'Obrolan tadi sudah disimpan.'
+          );
+        } else {
+          reply(
+            savedLang === 'en-US' ? 'No previous message to save.' :
+            savedLang === 'ja-JP' ? '保存する前の会話がありません。' :
+            'Belum ada obrolan sebelumnya.'
+          );
+        }
         return;
       }
       lastUserSpeech = cmd;
 
+      // Tanya Daftar Aplikasi
+      if (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) {
+        reply(
+          savedLang === 'en-US' ? 'I can open WhatsApp, Instagram, TikTok, Spotify, and YouTube.' :
+          savedLang === 'ja-JP' ? 'WhatsApp、Instagram、TikTok、Spotify、YouTubeを開けます。' :
+          'Aku bisa membuka WhatsApp, Instagram, TikTok, Spotify, dan YouTube.'
+        );
+        return;
+      }
+
+      // Cek Cuaca Hari Ini
+      if (text.includes('cuaca') || text.includes('weather') || text.includes('天気')) {
+        const weatherReply = await getWeather();
+        reply(weatherReply);
+        return;
+      }
+
       // Buka Aplikasi
-      if (text.includes('whatsapp') || text.includes('wa ')) {
+      if (text.includes('tiktok') || text.includes('tik tok')) {
+        reply(
+          savedLang === 'en-US' ? 'Opening TikTok.' :
+          savedLang === 'ja-JP' ? 'TikTokを開きます。' :
+          'Membuka TikTok.'
+        );
+        window.open('https://www.tiktok.com', '_blank');
+      } else if (text.includes('instagram') || text.includes('ig ') || text === 'ig' || text.includes('buka ig')) {
+        reply(
+          savedLang === 'en-US' ? 'Opening Instagram.' :
+          savedLang === 'ja-JP' ? 'Instagramを開きます。' :
+          'Membuka Instagram.'
+        );
+        window.open('https://www.instagram.com', '_blank');
+      } else if (text.includes('whatsapp') || text.includes('wa ')) {
         const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
-        reply(`Membuka WhatsApp.`);
+        reply(
+          savedLang === 'en-US' ? 'Opening WhatsApp.' :
+          savedLang === 'ja-JP' ? 'WhatsAppを開きます。' :
+          'Membuka WhatsApp.'
+        );
         window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
       } else if (text.includes('musik') || text.includes('spotify') || text.includes('music')) {
-        reply(`Membuka Spotify.`);
+        reply(
+          savedLang === 'en-US' ? 'Opening Spotify.' :
+          savedLang === 'ja-JP' ? 'Spotifyを開きます。' :
+          'Membuka Spotify.'
+        );
         window.open('https://open.spotify.com', '_blank');
       } else if (text.includes('youtube')) {
-        reply(`Membuka YouTube.`);
+        reply(
+          savedLang === 'en-US' ? 'Opening YouTube.' :
+          savedLang === 'ja-JP' ? 'YouTubeを開きます。' :
+          'Membuka YouTube.'
+        );
         window.open('https://www.youtube.com', '_blank');
       } else if (text.includes('jam') || text.includes('time') || text.includes('今何時')) {
         const now = new Date();
         const t = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
-        reply(savedLang === 'en-US' ? `It is ${t}.` : savedLang === 'ja-JP' ? `今は${t}です。` : `Jam ${t}, ${userName}.`);
+        reply(
+          savedLang === 'en-US' ? `It is ${t}.` :
+          savedLang === 'ja-JP' ? `今は${t}です。` :
+          `Jam ${t}, ${userName}.`
+        );
       } else if (text.includes('catat ')) {
         const isi = text.split('catat ').slice(1).join('catat ').trim();
-        if (isi) { todos.push(isi); saveTodos(); reply(`Tercatat.`); }
+        if (isi) {
+          todos.push(isi);
+          saveTodos();
+          reply(
+            savedLang === 'en-US' ? 'Noted.' :
+            savedLang === 'ja-JP' ? 'メモしました。' :
+            'Tercatat.'
+          );
+        }
       } else if (text.includes('halo') || text.includes('hai') || text.includes('hello') || text.includes('こんにちは')) {
-        reply(savedLang === 'en-US' ? `Hello ${userName}! How can I help?` : savedLang === 'ja-JP' ? `こんにちは ${userName}！何か手伝いましょうか？` : `Halo ${userName}! Ada apa nih?`);
-      } else if (text.includes('joke') || text.includes('lucu')) {
-        reply(pickRandom([
-          `Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!`,
-          `Kucing apa yang romantis? Kucing-ta padamu.`
-        ]));
+        reply(
+          savedLang === 'en-US' ? `Hello ${userName}! How can I help?` :
+          savedLang === 'ja-JP' ? `こんにちは ${userName}！何か手伝いましょうか？` :
+          `Halo ${userName}! Ada apa nih?`
+        );
       } else {
+        // Jika ada API Key Gemini, tanya langsung ke otak AI!
+        if (savedApiKey) {
+          const aiAnswer = await askGemini(cmd);
+          if (aiAnswer) {
+            reply(aiAnswer);
+            return;
+          }
+        }
         const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
         if (matchedMem) reply(`${matchedMem}.`);
-        else reply(savedLang === 'en-US' ? `I heard you, ${userName}.` : savedLang === 'ja-JP' ? `わかりました、${userName}。` : `Belum ngerti, ${userName}.`);
+        else reply(
+          savedLang === 'en-US' ? `I heard you, ${userName}. Add a Gemini API Key in Settings so I can answer any question!` :
+          savedLang === 'ja-JP' ? `わかりました、${userName}。設定でGemini API Keyを追加すると何でも答えられます。` :
+          `Belum ngerti, ${userName}. Isi API Key Gemini di menu Pengaturan supaya aku bisa jawab pertanyaan apa aja!`
+        );
       }
     }
 
@@ -476,7 +645,7 @@
     });
     textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition (Auto Bahasa + Indikator Transkrip Langsung)
+    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Indikator Langsung)
     const micBtn = document.getElementById('micBtn');
     const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -490,13 +659,13 @@
       wakeToggleBtn.disabled = true;
     } else {
       recognition = new SpeechRecognition();
-      recognition.lang = savedLang;
+      recognition.lang = 'id-ID';
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       function startSafe() {
         if (isRecognizing) return;
-        recognition.lang = savedLang;
+        recognition.lang = 'id-ID';
         try {
           recognition.start();
         } catch (e) {}
@@ -542,7 +711,6 @@
         const transcript = res[0].transcript.trim();
         const lower = transcript.toLowerCase();
 
-        // Tampilkan apa yang sedang didengar mic di status atas biar gampang dicek
         if (isWakeMode) {
           statusText.textContent = `Terdengar: "${transcript}"`;
         }
@@ -552,7 +720,6 @@
           return;
         }
 
-        // Mode Otomatis: deteksi nama AI + timer diam 1 detik
         if (lower.includes(aiName.toLowerCase())) {
           pendingTranscript = transcript;
           clearTimeout(silenceTimer);
@@ -574,7 +741,6 @@
         isRecognizing = false;
         micBtn.classList.remove('listening');
         if (isWakeMode) {
-          // Jeda 300ms jauh lebih stabil di Chrome Android agar mic tidak stuck
           setTimeout(() => startSafe(), 300);
         } else {
           statusText.textContent = 'Siap diajak ngobrol';
@@ -587,6 +753,7 @@
       userName = userNameInput.value.trim() || 'Bos';
       aiName = aiNameInput.value.trim() || 'Jarvis';
       savedLang = langSelect.value;
+      savedApiKey = apiKeyInput.value.trim();
       savedVoiceName = voiceSelect.value;
       savedPitch = parseFloat(pitchRange.value);
       savedRate = parseFloat(rateRange.value);
@@ -594,14 +761,19 @@
       localStorage.setItem('asistenUserName', userName);
       localStorage.setItem('asistenAiName', aiName);
       localStorage.setItem('asistenLang', savedLang);
+      localStorage.setItem('asistenGeminiKey', savedApiKey);
       localStorage.setItem('asistenVoiceName', savedVoiceName);
       localStorage.setItem('asistenPitch', savedPitch);
       localStorage.setItem('asistenRate', savedRate);
 
       titleText.textContent = `Asisten ${aiName}`;
-      if (recognition) recognition.lang = savedLang;
+      if (recognition) recognition.lang = 'id-ID';
       showTab('chat');
-      reply(savedLang === 'en-US' ? `Settings saved!` : savedLang === 'ja-JP' ? `設定を保存しました。` : `Pengaturan disimpan, ${userName}!`);
+      reply(
+        savedLang === 'en-US' ? `Settings saved!` :
+        savedLang === 'ja-JP' ? `設定を保存しました。` :
+        `Pengaturan disimpan, ${userName}!`
+      );
     });
 
     // --- Custom Background Foto ---
