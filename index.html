@@ -7,168 +7,258 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      background: #0f172a; color: #f8fafc; margin: 0; padding: 12px;
-      display: flex; flex-direction: column; align-items: center; height: 100vh;
+      background: #0f172a; color: #f8fafc; margin: 0; padding: 0;
+      display: flex; flex-direction: column; height: 100vh; overflow: hidden;
     }
+
+    /* Header Atas */
     .header {
-      width: 100%; max-width: 480px; display: flex; justify-content: space-between;
-      align-items: center; padding-bottom: 8px; border-bottom: 1px solid #1e293b;
-    }
-    .header h1 { font-size: 1.15rem; margin: 0; }
-    .status { font-size: 0.75rem; color: #94a3b8; }
-    .header-btns { display: flex; gap: 6px; }
-    .icon-btn {
-      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
-      border-radius: 8px; padding: 6px 10px; font-size: 0.78rem; cursor: pointer;
-    }
-
-    .panel {
-      width: 100%; max-width: 480px; background: #1e293b; border-radius: 12px;
-      padding: 12px; margin-top: 8px; display: flex; flex-direction: column; gap: 8px;
-      max-height: 45vh; overflow-y: auto;
-    }
-    .panel h3 { margin: 0 0 4px 0; font-size: 0.88rem; color: #38bdf8; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .row input, .row select {
-      flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
-      border-radius: 8px; padding: 7px 10px; font-size: 0.82rem;
-    }
-    .slider-label { font-size: 0.75rem; color: #cbd5e1; width: 65px; }
-    input[type="range"] { flex: 1; accent-color: #3b82f6; }
-    .btn-save {
-      background: #10b981; color: white; border: none; border-radius: 8px;
-      padding: 7px 12px; font-size: 0.8rem; font-weight: bold; cursor: pointer;
-    }
-    ul { margin: 0; padding: 0; list-style: none; }
-    li {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 5px 0; border-bottom: 1px solid #334155; font-size: 0.82rem;
+      padding: 12px 16px; background: #1e293b; border-bottom: 1px solid #334155;
+      flex-shrink: 0;
     }
-    li:last-child { border-bottom: none; }
-    .del-btn {
-      background: #ef4444; color: white; border: none; border-radius: 6px;
-      padding: 3px 8px; font-size: 0.7rem; cursor: pointer; margin-left: 8px;
+    .header h1 { font-size: 1.1rem; margin: 0; }
+    .status { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
+    .icon-btn {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      border-radius: 8px; padding: 7px 10px; font-size: 0.8rem; cursor: pointer;
     }
-    .hidden { display: none; }
 
-    /* Area Chat seperti ChatGPT/Gemini */
-    .chat-container {
-      width: 100%; max-width: 480px; flex: 1; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 10px; padding: 12px 4px;
+    /* Area Utama (Ganti-ganti Tab) */
+    .main-area {
+      flex: 1; overflow-y: auto; padding: 12px 14px 90px;
+      display: flex; flex-direction: column; width: 100%; max-width: 500px; margin: 0 auto;
     }
+    .hidden { display: none !important; }
+
+    /* Chat Bubbles */
+    .chat-container { display: flex; flex-direction: column; gap: 10px; }
     .msg {
       max-width: 82%; padding: 10px 14px; border-radius: 14px;
       font-size: 0.9rem; line-height: 1.45; word-wrap: break-word;
     }
     .msg.user {
-      align-self: flex-end; background: #2563eb; color: #ffffff;
+      align-self: flex-end; background: #2563eb; color: #fff;
       border-bottom-right-radius: 4px;
     }
     .msg.ai {
       align-self: flex-start; background: #1e293b; color: #f8fafc;
       border-bottom-left-radius: 4px; border: 1px solid #334155;
     }
-    .msg .meta {
-      font-size: 0.68rem; color: rgba(255,255,255,0.6); margin-top: 4px; text-align: right;
-    }
+    .msg .meta { font-size: 0.68rem; color: rgba(255,255,255,0.6); margin-top: 4px; text-align: right; }
     .msg.ai .meta { text-align: left; color: #64748b; }
 
-    /* Bar Input Bawah */
-    .input-bar {
-      width: 100%; max-width: 480px; display: flex; gap: 6px; align-items: center;
-      padding-top: 8px; border-top: 1px solid #1e293b;
+    /* Panel Input Ketik */
+    .type-bar {
+      display: flex; gap: 6px; padding: 8px 12px; background: #0f172a;
+      border-top: 1px solid #1e293b; flex-shrink: 0; max-width: 500px; width: 100%; margin: 0 auto;
     }
-    .input-bar input {
+    .type-bar input {
       flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #334155;
-      border-radius: 20px; padding: 10px 14px; font-size: 0.9rem; outline: none;
+      border-radius: 20px; padding: 9px 14px; font-size: 0.88rem; outline: none;
     }
-    .round-btn {
-      width: 42px; height: 42px; border-radius: 50%; border: none;
-      color: white; font-size: 1rem; cursor: pointer; display: flex;
-      align-items: center; justify-content: center; flex-shrink: 0;
+    .send-btn {
+      background: #10b981; color: white; border: none; border-radius: 50%;
+      width: 38px; height: 38px; cursor: pointer; font-size: 0.95rem;
     }
-    .send-btn { background: #10b981; }
-    .mic-btn { background: #3b82f6; }
-    .mic-btn.listening { background: #ef4444; box-shadow: 0 0 15px rgba(239,68,68,0.7); }
-    .wake-btn { background: #334155; font-size: 0.72rem; width: auto; padding: 0 10px; border-radius: 20px; }
-    .wake-btn.active { background: #8b5cf6; }
+
+    /* Card Box untuk Catatan & Pengaturan */
+    .box {
+      background: #1e293b; border-radius: 12px; padding: 14px;
+      margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .box h3 { margin: 0; font-size: 0.92rem; color: #38bdf8; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input, .row select {
+      flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 8px; padding: 8px 10px; font-size: 0.85rem;
+    }
+    .slider-label { font-size: 0.78rem; color: #cbd5e1; width: 70px; }
+    input[type="range"] { flex: 1; accent-color: #3b82f6; }
+    .btn-save {
+      background: #10b981; color: white; border: none; border-radius: 8px;
+      padding: 8px 12px; font-size: 0.85rem; font-weight: bold; cursor: pointer;
+    }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid #334155; font-size: 0.85rem;
+    }
+    li:last-child { border-bottom: none; }
+    .del-btn {
+      background: #ef4444; color: white; border: none; border-radius: 6px;
+      padding: 4px 8px; font-size: 0.72rem; cursor: pointer; margin-left: 8px;
+    }
+
+    /* Bottom Navigation Bar (3 Tombol) */
+    .bottom-bar {
+      display: flex; justify-content: space-around; align-items: center;
+      background: #1e293b; border-top: 1px solid #334155; padding: 8px 10px 14px;
+      flex-shrink: 0; position: relative;
+    }
+    .nav-btn {
+      background: none; border: none; color: #94a3b8; font-size: 0.75rem;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 4px 14px;
+    }
+    .nav-btn.active { color: #38bdf8; font-weight: bold; }
+    .nav-btn .ico { font-size: 1.25rem; }
+
+    /* Tombol Voice Tengah */
+    .voice-wrapper {
+      display: flex; flex-direction: column; align-items: center; margin-top: -28px;
+    }
+    .mic-btn {
+      width: 66px; height: 66px; border-radius: 50%; border: 3px solid #0f172a;
+      background: #3b82f6; color: white; font-size: 1.6rem; cursor: pointer;
+      box-shadow: 0 4px 18px rgba(59, 130, 246, 0.55); transition: 0.2s;
+    }
+    .mic-btn.listening { background: #ef4444; box-shadow: 0 4px 20px rgba(239, 68, 68, 0.75); }
+    .mic-btn.wake { background: #8b5cf6; box-shadow: 0 4px 20px rgba(139, 92, 246, 0.75); }
+    .wake-toggle {
+      margin-top: 4px; font-size: 0.68rem; background: #0f172a; color: #cbd5e1;
+      border: 1px solid #334155; border-radius: 10px; padding: 2px 8px; cursor: pointer;
+    }
+    .wake-toggle.on { background: #8b5cf6; color: white; border-color: #a78bfa; }
   </style>
 </head>
 <body>
 
+  <!-- Header -->
   <div class="header">
     <div>
       <h1 id="titleText">Asisten Jarvis</h1>
       <div class="status" id="status">Siap diajak ngobrol</div>
     </div>
-    <div class="header-btns">
-      <button class="icon-btn" id="toggleDataBtn">📋 Catatan & Memori</button>
-      <button class="icon-btn" id="toggleSettingsBtn">⚙️</button>
-    </div>
+    <button class="icon-btn" id="openSettingsBtn">⚙️ Pengaturan</button>
   </div>
 
-  <!-- Panel Pengaturan Nama & Suara -->
-  <div class="panel hidden" id="settingsPanel">
-    <h3>Pengaturan Nama</h3>
-    <div class="row">
-      <input type="text" id="userNameInput" placeholder="Nama kamu (misal: Bos)">
-      <input type="text" id="aiNameInput" placeholder="Nama AI (misal: Jarvis)">
+  <!-- Area Konten Utama -->
+  <div class="main-area">
+
+    <!-- TAB 1 (KIRI): Riwayat Obrolan -->
+    <div id="tabChat" class="chat-container"></div>
+
+    <!-- TAB 2 (KANAN): Catatan & Memori -->
+    <div id="tabNotes" class="hidden">
+      <div class="box">
+        <h3>Daftar Catatan / Tugas</h3>
+        <ul id="todoList"></ul>
+      </div>
+      <div class="box">
+        <h3>Memori Belajar AI <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(bilang "Catat memory...")</span></h3>
+        <ul id="NoteThisMemory"></ul>
+      </div>
     </div>
-    <h3>Customisasi Suara AI</h3>
-    <div class="row">
-      <select id="voiceSelect"><option value="">Suara Bawaan</option></select>
+
+    <!-- TAB PENGATURAN (Nama, Bahasa, Suara Custom) -->
+    <div id="tabSettings" class="hidden">
+      <div class="box">
+        <h3>Nama & Bahasa</h3>
+        <div class="row">
+          <input type="text" id="userNameInput" placeholder="Nama kamu (misal: Bos)">
+          <input type="text" id="aiNameInput" placeholder="Nama AI (misal: Jarvis)">
+        </div>
+        <div class="row">
+          <span class="slider-label">Bahasa:</span>
+          <select id="langSelect">
+            <option value="id-ID">Bahasa Indonesia</option>
+            <option value="en-US">English</option>
+            <option value="ja-JP">日本語 (Jepang)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Customisasi Suara AI</h3>
+        <div class="row">
+          <select id="voiceSelect"><option value="">Suara Bawaan Sistem</option></select>
+        </div>
+        <div class="row">
+          <span class="slider-label">Nada: <span id="pitchVal">1.0</span></span>
+          <input type="range" id="pitchRange" min="0.5" max="1.8" step="0.1" value="1.0">
+        </div>
+        <div class="row">
+          <span class="slider-label">Cepat: <span id="rateVal">1.0</span></span>
+          <input type="range" id="rateRange" min="0.7" max="1.6" step="0.1" value="1.0">
+        </div>
+        <div class="row">
+          <button class="btn-save" id="testVoiceBtn" style="background:#3b82f6; flex:1;">Tes Suara</button>
+          <button class="btn-save" id="saveSettingsBtn" style="flex:1;">Simpan</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <button class="del-btn" id="clearChatBtn" style="width:100%; padding:10px; margin:0; font-size:0.85rem;">Hapus Semua Riwayat Obrolan</button>
+      </div>
     </div>
-    <div class="row">
-      <span class="slider-label">Nada: <span id="pitchVal">1.0</span></span>
-      <input type="range" id="pitchRange" min="0.5" max="1.8" step="0.1" value="1.0">
-    </div>
-    <div class="row">
-      <span class="slider-label">Cepat: <span id="rateVal">1.0</span></span>
-      <input type="range" id="rateRange" min="0.7" max="1.6" step="0.1" value="1.0">
-    </div>
-    <div class="row">
-      <button class="btn-save" id="testVoiceBtn" style="background:#3b82f6; flex:1;">Tes Suara</button>
-      <button class="btn-save" id="saveSettingsBtn" style="flex:1;">Simpan</button>
-    </div>
-    <div class="row" style="margin-top:4px;">
-      <button class="del-btn" id="clearChatBtn" style="width:100%; padding:7px; margin:0;">Hapus Semua Riwayat Obrolan</button>
-    </div>
+
   </div>
 
-  <!-- Panel Catatan & Memori -->
-  <div class="panel hidden" id="dataPanel">
-    <h3>Daftar Catatan / Tugas</h3>
-    <ul id="todoList"></ul>
-    <h3 style="margin-top:8px;">Memori Belajar AI <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(bilang "Catat memory...")</span></h3>
-    <ul id="NoteThisMemory"></ul>
-  </div>
-
-  <!-- Area Riwayat Obrolan -->
-  <div class="chat-container" id="chatContainer"></div>
-
-  <!-- Input Ketik & Suara -->
-  <div class="input-bar">
-    <button class="round-btn wake-btn" id="wakeBtn" title="Mode Panggil Nama">OFF</button>
+  <!-- Bar Ketik (Hanya muncul di Tab Chat) -->
+  <div class="type-bar" id="typeBar">
     <input type="text" id="textInput" placeholder="Ketik pesan atau tekan mic...">
-    <button class="round-btn send-btn" id="sendBtn" title="Kirim">➤</button>
-    <button class="round-btn mic-btn" id="micBtn" title="Bicara">🎤</button>
+    <button class="send-btn" id="sendBtn">➤</button>
+  </div>
+
+  <!-- BAR 3 TOMBOL DI BAWAH -->
+  <div class="bottom-bar">
+    <button class="nav-btn active" id="navChatBtn">
+      <span class="ico">💬</span>
+      <span>Riwayat</span>
+    </button>
+
+    <div class="voice-wrapper">
+      <button class="mic-btn" id="micBtn" title="Tap untuk bicara">🎤</button>
+      <button class="wake-toggle" id="wakeToggleBtn">Auto: OFF</button>
+    </div>
+
+    <button class="nav-btn" id="navNotesBtn">
+      <span class="ico">📋</span>
+      <span>Catatan</span>
+    </button>
   </div>
 
   <script>
-    const chatContainer = document.getElementById('chatContainer');
-    const textInput = document.getElementById('textInput');
-    const sendBtn = document.getElementById('sendBtn');
-    const micBtn = document.getElementById('micBtn');
-    const wakeBtn = document.getElementById('wakeBtn');
     const statusText = document.getElementById('status');
+    const titleText = document.getElementById('titleText');
 
-    const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
-    const settingsPanel = document.getElementById('settingsPanel');
-    const toggleDataBtn = document.getElementById('toggleDataBtn');
-    const dataPanel = document.getElementById('dataPanel');
+    // Tab Navigasi
+    const tabChat = document.getElementById('tabChat');
+    const tabNotes = document.getElementById('tabNotes');
+    const tabSettings = document.getElementById('tabSettings');
+    const typeBar = document.getElementById('typeBar');
+    const navChatBtn = document.getElementById('navChatBtn');
+    const navNotesBtn = document.getElementById('navNotesBtn');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
 
+    function showTab(tab) {
+      tabChat.classList.add('hidden');
+      tabNotes.classList.add('hidden');
+      tabSettings.classList.add('hidden');
+      typeBar.classList.add('hidden');
+      navChatBtn.classList.remove('active');
+      navNotesBtn.classList.remove('active');
+
+      if (tab === 'chat') {
+        tabChat.classList.remove('hidden');
+        typeBar.classList.remove('hidden');
+        navChatBtn.classList.add('active');
+      } else if (tab === 'notes') {
+        tabNotes.classList.remove('hidden');
+        navNotesBtn.classList.add('active');
+      } else if (tab === 'settings') {
+        tabSettings.classList.remove('hidden');
+      }
+    }
+    navChatBtn.addEventListener('click', () => showTab('chat'));
+    navNotesBtn.addEventListener('click', () => showTab('notes'));
+    openSettingsBtn.addEventListener('click', () => showTab('settings'));
+
+    // Pengaturan
     const userNameInput = document.getElementById('userNameInput');
     const aiNameInput = document.getElementById('aiNameInput');
+    const langSelect = document.getElementById('langSelect');
     const voiceSelect = document.getElementById('voiceSelect');
     const pitchRange = document.getElementById('pitchRange');
     const rateRange = document.getElementById('rateRange');
@@ -177,48 +267,34 @@
     const testVoiceBtn = document.getElementById('testVoiceBtn');
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
     const clearChatBtn = document.getElementById('clearChatBtn');
-    const titleText = document.getElementById('titleText');
-    const todoListEl = document.getElementById('todoList');
-    const memoryListEl = document.getElementById('NoteThisMemory');
 
-    toggleSettingsBtn.addEventListener('click', () => {
-      settingsPanel.classList.toggle('hidden');
-      dataPanel.classList.add('hidden');
-    });
-    toggleDataBtn.addEventListener('click', () => {
-      dataPanel.classList.toggle('hidden');
-      settingsPanel.classList.add('hidden');
-    });
-
-    // Load Pengaturan
     let userName = localStorage.getItem('asistenUserName') || 'Bos';
     let aiName = localStorage.getItem('asistenAiName') || 'Jarvis';
+    let savedLang = localStorage.getItem('asistenLang') || 'id-ID';
     let savedVoiceName = localStorage.getItem('asistenVoiceName') || '';
     let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.0;
     let savedRate = parseFloat(localStorage.getItem('asistenRate')) || 1.0;
 
     userNameInput.value = userName;
     aiNameInput.value = aiName;
+    langSelect.value = savedLang;
     pitchRange.value = savedPitch;
     rateRange.value = savedRate;
     pitchVal.textContent = savedPitch;
     rateVal.textContent = savedRate;
+    titleText.textContent = `Asisten ${aiName}`;
 
     pitchRange.addEventListener('input', () => pitchVal.textContent = pitchRange.value);
     rateRange.addEventListener('input', () => rateVal.textContent = rateRange.value);
 
-    function updateNameUI() {
-      titleText.textContent = `Asisten ${aiName}`;
-    }
-    updateNameUI();
-
-    // Suara Perangkat
+    // Load Suara Custom sesuai Bahasa
     let availableVoices = [];
     function populateVoices() {
       availableVoices = window.speechSynthesis.getVoices();
+      const targetLang = langSelect.value.slice(0, 2);
       voiceSelect.innerHTML = '<option value="">Suara Bawaan Sistem</option>';
       availableVoices
-        .sort((a, b) => (b.lang.startsWith('id') ? 1 : 0) - (a.lang.startsWith('id') ? 1 : 0))
+        .sort((a, b) => (b.lang.startsWith(targetLang) ? 1 : 0) - (a.lang.startsWith(targetLang) ? 1 : 0))
         .forEach(v => {
           const opt = document.createElement('option');
           opt.value = v.name;
@@ -231,53 +307,44 @@
     if (speechSynthesis.onvoiceschanged !== undefined) {
       speechSynthesis.onvoiceschanged = populateVoices;
     }
+    langSelect.addEventListener('change', populateVoices);
 
     function speakTextOnly(text) {
+      if (!('speechSynthesis' in window)) return;
       const synth = window.speechSynthesis;
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'id-ID';
+      utter.lang = langSelect.value || savedLang;
       utter.pitch = parseFloat(pitchRange.value) || savedPitch;
       utter.rate = parseFloat(rateRange.value) || savedRate;
+
       const selectedVoice = availableVoices.find(v => v.name === (voiceSelect.value || savedVoiceName));
       if (selectedVoice) utter.voice = selectedVoice;
       synth.speak(utter);
     }
 
     testVoiceBtn.addEventListener('click', () => {
-      speakTextOnly(`Halo ${userNameInput.value || userName}, begini suara ${aiNameInput.value || aiName} sekarang.`);
+      const lang = langSelect.value;
+      if (lang === 'en-US') speakTextOnly(`Hello ${userNameInput.value || userName}, this is my custom voice.`);
+      else if (lang === 'ja-JP') speakTextOnly(`こんにちは ${userNameInput.value || userName}、これが私の声です。`);
+      else speakTextOnly(`Halo ${userNameInput.value || userName}, begini suara ${aiNameInput.value || aiName} sekarang.`);
     });
 
-    saveSettingsBtn.addEventListener('click', () => {
-      userName = userNameInput.value.trim() || 'Bos';
-      aiName = aiNameInput.value.trim() || 'Jarvis';
-      savedVoiceName = voiceSelect.value;
-      savedPitch = parseFloat(pitchRange.value);
-      savedRate = parseFloat(rateRange.value);
-      localStorage.setItem('asistenUserName', userName);
-      localStorage.setItem('asistenAiName', aiName);
-      localStorage.setItem('asistenVoiceName', savedVoiceName);
-      localStorage.setItem('asistenPitch', savedPitch);
-      localStorage.setItem('asistenRate', savedRate);
-      updateNameUI();
-      reply(`Pengaturan disimpan! Panggil aku ${aiName}, ${userName}.`);
-    });
-
-    // Riwayat Obrolan (ChatGPT/Gemini style)
+    // Riwayat Chat
     let chatHistory = JSON.parse(localStorage.getItem('asistenChatHistory')) || [];
     function renderChat() {
-      chatContainer.innerHTML = '';
+      tabChat.innerHTML = '';
       if (chatHistory.length === 0) {
-        chatContainer.innerHTML = `<div class="msg ai">Halo ${userName}! Mau ngobrol apa hari ini?<div class="meta">${aiName}</div></div>`;
+        tabChat.innerHTML = `<div class="msg ai">Halo ${userName}! Tap tombol mic di tengah atau ketik di bawah.<div class="meta">${aiName}</div></div>`;
         return;
       }
       chatHistory.forEach(item => {
         const div = document.createElement('div');
         div.className = `msg ${item.role}`;
         div.innerHTML = `${item.msg}<div class="meta">${item.role === 'user' ? userName : aiName} • ${item.time}</div>`;
-        chatContainer.appendChild(div);
+        tabChat.appendChild(div);
       });
-      chatContainer.scrollTop = chatContainer.scrollHeight;
+      tabChat.parentElement.scrollTop = tabChat.parentElement.scrollHeight;
     }
     function addMessage(role, msg) {
       const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
@@ -290,24 +357,23 @@
       addMessage('ai', text);
       speakTextOnly(text);
     }
+    renderChat();
+
     clearChatBtn.addEventListener('click', () => {
       chatHistory = [];
       localStorage.removeItem('asistenChatHistory');
       renderChat();
+      showTab('chat');
     });
-    renderChat();
 
     // Catatan & Memori
+    const todoListEl = document.getElementById('todoList');
+    const memoryListEl = document.getElementById('NoteThisMemory');
     let todos = JSON.parse(localStorage.getItem('asistenTodos')) || [];
-    function saveTodos() {
-      localStorage.setItem('asistenTodos', JSON.stringify(todos));
-      renderTodos();
-    }
-    window.deleteTodo = function(idx) {
-      todos.splice(idx, 1);
-      saveTodos();
-      reply(`Catatan dihapus.`);
-    };
+    let memories = JSON.parse(localStorage.getItem('asistenMemories')) || [];
+
+    function saveTodos() { localStorage.setItem('asistenTodos', JSON.stringify(todos)); renderTodos(); }
+    window.deleteTodo = (idx) => { todos.splice(idx, 1); saveTodos(); };
     function renderTodos() {
       todoListEl.innerHTML = todos.length === 0
         ? '<li style="color:#64748b; border:none;">Belum ada catatan.</li>'
@@ -315,16 +381,8 @@
     }
     renderTodos();
 
-    let memories = JSON.parse(localStorage.getItem('asistenMemories')) || [];
-    function saveMemories() {
-      localStorage.setItem('asistenMemories', JSON.stringify(memories));
-      renderMemories();
-    }
-    window.deleteMemory = function(idx) {
-      memories.splice(idx, 1);
-      saveMemories();
-      reply(`Satu memori dilupakan.`);
-    };
+    function saveMemories() { localStorage.setItem('asistenMemories', JSON.stringify(memories)); renderMemories(); }
+    window.deleteMemory = (idx) => { memories.splice(idx, 1); saveMemories(); };
     function renderMemories() {
       memoryListEl.innerHTML = memories.length === 0
         ? '<li style="color:#64748b; border:none;">Belum ada yang dipelajari. Bilang "Catat memory..."</li>'
@@ -332,174 +390,104 @@
     }
     renderMemories();
 
+    function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
     let lastUserSpeech = '';
-    function pickRandom(list) {
-      return list[Math.floor(Math.random() * list.length)];
-    }
 
     function processCommand(cmd) {
       const text = cmd.toLowerCase();
       addMessage('user', cmd);
 
-      // 1. Catat Memory / Simpan Obrolan
-      if (text.includes('catat memory') || text.includes('catat memori')) {
-        const fact = cmd.replace(/catat memory|catat memori/gi, '').trim();
-        if (fact) {
-          memories.push(fact);
-          saveMemories();
-          reply(`Siap ${userName}, dicatat ke memory.`);
-        } else {
-          reply(`Apa yang mau dicatat ke memory, ${userName}?`);
-        }
+      // Catat Memory / Simpan Obrolan
+      if (text.includes('catat memory') || text.includes('catat memori') || text.includes('remember that')) {
+        const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
+        if (fact) { memories.push(fact); saveMemories(); reply(savedLang === 'en-US' ? 'Saved to memory.' : savedLang === 'ja-JP' ? '記憶に保存しました。' : `Siap ${userName}, dicatat ke memory.`); }
         return;
       }
       if (text.includes('simpan obrolan ini') || text.includes('simpen obrolan ini')) {
-        if (lastUserSpeech) {
-          memories.push(lastUserSpeech);
-          saveMemories();
-          reply(`Siap ${userName}, obrolan tadi sudah disimpan.`);
-        } else {
-          reply(`Belum ada obrolan sebelumnya.`);
-        }
+        if (lastUserSpeech) { memories.push(lastUserSpeech); saveMemories(); reply(`Obrolan tadi sudah disimpan.`); }
+        else { reply(`Belum ada obrolan sebelumnya.`); }
         return;
       }
       lastUserSpeech = cmd;
 
-      // 2. Cek Memori
-      if (text.includes('apa yang kamu ingat') || text.includes('memori kamu') || text.includes('kamu inget apa')) {
-        reply(memories.length === 0 ? `Memori masih kosong, ${userName}.` : `${memories.join(', ')}.`);
-        return;
-      }
-
-      // 3. Buka & Ketik WhatsApp
+      // Buka Aplikasi
       if (text.includes('whatsapp') || text.includes('wa ')) {
-        if (text.includes('kirim') || text.includes('tulis') || text.includes('ketik') || text.includes('pesan')) {
-          const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
-          const encoded = encodeURIComponent(pesan);
-          reply(`Membuka WhatsApp.`);
-          window.open(pesan ? `https://wa.me/?text=${encoded}` : 'https://web.whatsapp.com', '_blank');
-        } else {
-          reply(`Membuka WhatsApp.`);
-          window.open('https://wa.me/', '_blank');
-        }
-        return;
-      }
-
-      // 4. Buka Aplikasi Lain
-      if (text.includes('musik') || text.includes('spotify') || text.includes('lagu')) {
+        const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
+        reply(`Membuka WhatsApp.`);
+        window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
+      } else if (text.includes('musik') || text.includes('spotify') || text.includes('music')) {
         reply(`Membuka Spotify.`);
         window.open('https://open.spotify.com', '_blank');
-      } else if (text.includes('youtube music')) {
-        reply(`Membuka YouTube Music.`);
-        window.open('https://music.youtube.com', '_blank');
       } else if (text.includes('youtube')) {
         reply(`Membuka YouTube.`);
         window.open('https://www.youtube.com', '_blank');
-      } else if (text.includes('instagram') || text.includes(' ig')) {
-        reply(`Membuka Instagram.`);
-        window.open('https://www.instagram.com', '_blank');
-      } else if (text.includes('tiktok')) {
-        reply(`Membuka TikTok.`);
-        window.open('https://www.tiktok.com', '_blank');
-      } else if (text.includes('google')) {
-        reply(`Membuka Google.`);
-        window.open('https://www.google.com', '_blank');
-      }
-      // 5. Jam
-      else if (text.includes('jam') || text.includes('pukul')) {
+      } else if (text.includes('jam') || text.includes('time') || text.includes('今何時')) {
         const now = new Date();
-        reply(`Jam ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}, ${userName}.`);
-      }
-      // 6. Catatan
-      else if (text.includes('catat ')) {
+        const t = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        reply(savedLang === 'en-US' ? `It is ${t}.` : savedLang === 'ja-JP' ? `今は${t}です。` : `Jam ${t}, ${userName}.`);
+      } else if (text.includes('catat ')) {
         const isi = text.split('catat ').slice(1).join('catat ').trim();
-        if (isi) {
-          todos.push(isi);
-          saveTodos();
-          reply(`Tercatat.`);
-        }
-      } else if (text.includes('hapus semua catatan')) {
-        todos = [];
-        saveTodos();
-        reply(`Semua catatan dihapus.`);
-      } else if (text.includes('hapus catatan') || text.includes('hapus nomor')) {
-        const matchNum = text.match(/\d+/);
-        if (matchNum) {
-          const idx = parseInt(matchNum[0], 10) - 1;
-          if (idx >= 0 && idx < todos.length) {
-            todos.splice(idx, 1);
-            saveTodos();
-            reply(`Dihapus.`);
-          } else {
-            reply(`Nomor tidak ada.`);
-          }
-        }
-      }
-      // 7. Obrolan & Humor
-      else if (text.includes('halo') || text.includes('hai')) {
-        reply(pickRandom([`Halo ${userName}! Ada apa nih?`, `Hai ${userName}, butuh bantuan apa?`]));
-      } else if (text.includes('joke') || text.includes('lucu') || text.includes('tebak')) {
+        if (isi) { todos.push(isi); saveTodos(); reply(`Tercatat.`); }
+      } else if (text.includes('halo') || text.includes('hai') || text.includes('hello') || text.includes('こんにちは')) {
+        reply(savedLang === 'en-US' ? `Hello ${userName}! How can I help?` : savedLang === 'ja-JP' ? `こんにちは ${userName}！何か手伝いましょうか？` : `Halo ${userName}! Ada apa nih?`);
+      } else if (text.includes('joke') || text.includes('lucu')) {
         reply(pickRandom([
           `Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!`,
-          `Kucing apa yang romantis? Kucing-ta padamu.`,
-          `Kenapa zombie nyerang barengan? Karena kalau sendirian namanya zomblo.`
+          `Kucing apa yang romantis? Kucing-ta padamu.`
         ]));
       } else {
-        // Analisis sederhana dari Memori Belajar & Riwayat Obrolan
         const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
-        const pastChat = chatHistory.slice(0, -1).reverse().find(c => c.role === 'user' && c.msg.toLowerCase().split(' ').filter(w => w.length > 4).some(w => text.includes(w)));
-
-        if (matchedMem) {
-          reply(`${matchedMem}.`);
-        } else if (pastChat && (text.includes('tadi') || text.includes('sebelumnya') || text.includes('obrolan'))) {
-          reply(`Sebelumnya kamu bilang: "${pastChat.msg}".`);
-        } else if (text.includes('apa itu') || text.includes('siapa itu') || text.includes('cari ') || text.includes('kenapa') || text.includes('bagaimana')) {
-          const q = encodeURIComponent(cmd.replace(/^cari /i, '').trim());
-          reply(`Mencari di Google.`);
-          window.open(`https://www.google.com/search?q=${q}`, '_blank');
-        } else {
-          reply(pickRandom([`Belum ngerti, ${userName}.`, `Coba perintah lain, ${userName}.`]));
-        }
+        if (matchedMem) reply(`${matchedMem}.`);
+        else reply(savedLang === 'en-US' ? `I heard you, ${userName}.` : savedLang === 'ja-JP' ? `わかりました、${userName}。` : `Belum ngerti, ${userName}.`);
       }
     }
 
-    // Kirim via tombol / Enter
+    // Input Ketik
+    const textInput = document.getElementById('textInput');
+    const sendBtn = document.getElementById('sendBtn');
     sendBtn.addEventListener('click', () => {
       const val = textInput.value.trim();
       if (val) { textInput.value = ''; processCommand(val); }
     });
-    textInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') sendBtn.click();
-    });
+    textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition
+    // Speech Recognition (Auto Bahasa + Mode Panggil Nama)
+    const micBtn = document.getElementById('micBtn');
+    const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
     let isWakeMode = false;
+
     if (!SpeechRecognition) {
-      statusText.textContent = 'Suara tidak didukung di browser ini';
+      statusText.textContent = 'Browser tidak mendukung mic suara';
       micBtn.disabled = true;
-      wakeBtn.disabled = true;
+      wakeToggleBtn.disabled = true;
     } else {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'id-ID';
+      recognition = new SpeechRecognition();
+      recognition.lang = savedLang;
       recognition.interimResults = false;
 
       micBtn.addEventListener('click', () => {
-        recognition.continuous = false;
+        showTab('chat');
+        recognition.lang = savedLang;
+        recognition.continuous = isWakeMode;
         try { recognition.start(); } catch (e) {}
       });
 
-      wakeBtn.addEventListener('click', () => {
+      wakeToggleBtn.addEventListener('click', () => {
         isWakeMode = !isWakeMode;
+        recognition.lang = savedLang;
         if (isWakeMode) {
-          wakeBtn.classList.add('active');
-          wakeBtn.textContent = 'ON';
-          statusText.textContent = `Standby! Panggil "${aiName}"`;
+          wakeToggleBtn.classList.add('on');
+          wakeToggleBtn.textContent = 'Auto: ON';
+          micBtn.classList.add('wake');
+          statusText.textContent = `Auto aktif! Panggil "${aiName}"`;
           recognition.continuous = true;
           try { recognition.start(); } catch (e) {}
         } else {
-          wakeBtn.classList.remove('active');
-          wakeBtn.textContent = 'OFF';
+          wakeToggleBtn.classList.remove('on');
+          wakeToggleBtn.textContent = 'Auto: OFF';
+          micBtn.classList.remove('wake');
           statusText.textContent = 'Siap diajak ngobrol';
           recognition.stop();
         }
@@ -508,7 +496,7 @@
       recognition.onstart = () => {
         if (!isWakeMode) {
           micBtn.classList.add('listening');
-          statusText.textContent = 'Mendengar...';
+          statusText.textContent = 'Mendengar... silakan bicara';
         }
       };
 
@@ -517,6 +505,7 @@
         const lower = transcript.toLowerCase();
         if (isWakeMode) {
           if (lower.includes(aiName.toLowerCase())) {
+            showTab('chat');
             processCommand(lower.replace(aiName.toLowerCase(), '').trim() || 'halo');
           }
         } else {
@@ -524,15 +513,41 @@
         }
       };
 
+      recognition.onerror = (event) => {
+        statusText.textContent = 'Mic error: ' + event.error;
+      };
+
       recognition.onend = () => {
         micBtn.classList.remove('listening');
         if (isWakeMode) {
-          setTimeout(() => { try { recognition.start(); } catch (e) {} }, 300);
+          setTimeout(() => { try { recognition.start(); } catch (e) {} }, 400);
         } else {
           statusText.textContent = 'Siap diajak ngobrol';
         }
       };
     }
+
+    // Simpan Pengaturan
+    saveSettingsBtn.addEventListener('click', () => {
+      userName = userNameInput.value.trim() || 'Bos';
+      aiName = aiNameInput.value.trim() || 'Jarvis';
+      savedLang = langSelect.value;
+      savedVoiceName = voiceSelect.value;
+      savedPitch = parseFloat(pitchRange.value);
+      savedRate = parseFloat(rateRange.value);
+
+      localStorage.setItem('asistenUserName', userName);
+      localStorage.setItem('asistenAiName', aiName);
+      localStorage.setItem('asistenLang', savedLang);
+      localStorage.setItem('asistenVoiceName', savedVoiceName);
+      localStorage.setItem('asistenPitch', savedPitch);
+      localStorage.setItem('asistenRate', savedRate);
+
+      titleText.textContent = `Asisten ${aiName}`;
+      if (recognition) recognition.lang = savedLang;
+      showTab('chat');
+      reply(savedLang === 'en-US' ? `Settings saved!` : savedLang === 'ja-JP' ? `設定を保存しました。` : `Pengaturan disimpan, ${userName}!`);
+    });
   </script>
 </body>
 </html>
