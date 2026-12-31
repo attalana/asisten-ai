@@ -174,16 +174,6 @@
       </div>
 
       <div class="box">
-        <h3>Otak AI (Opsional - Biar Bisa Jawab Apapun)</h3>
-        <div class="row">
-          <input type="password" id="apiKeyInput" placeholder="Tempel API Key Gemini di sini">
-        </div>
-        <div style="font-size:0.72rem; color:#94a3b8;">
-          Disimpan di HP kamu saja (localStorage). Kalau diisi, pertanyaan bebas akan dijawab langsung oleh AI.
-        </div>
-      </div>
-
-      <div class="box">
         <h3>Customisasi Suara AI</h3>
         <div class="row">
           <select id="voiceSelect"><option value="">Suara Bawaan Sistem</option></select>
@@ -290,7 +280,6 @@
     const userNameInput = document.getElementById('userNameInput');
     const aiNameInput = document.getElementById('aiNameInput');
     const langSelect = document.getElementById('langSelect');
-    const apiKeyInput = document.getElementById('apiKeyInput');
     const voiceSelect = document.getElementById('voiceSelect');
     const pitchRange = document.getElementById('pitchRange');
     const rateRange = document.getElementById('rateRange');
@@ -303,7 +292,6 @@
     let userName = localStorage.getItem('asistenUserName') || 'Bos';
     let aiName = localStorage.getItem('asistenAiName') || 'Jarvis';
     let savedLang = localStorage.getItem('asistenLang') || 'id-ID';
-    let savedApiKey = localStorage.getItem('asistenGeminiKey') || '';
     let savedVoiceName = localStorage.getItem('asistenVoiceName') || '';
     let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.0;
     let savedRate = parseFloat(localStorage.getItem('asistenRate')) || 1.0;
@@ -311,7 +299,6 @@
     userNameInput.value = userName;
     aiNameInput.value = aiName;
     langSelect.value = savedLang;
-    apiKeyInput.value = savedApiKey;
     pitchRange.value = savedPitch;
     rateRange.value = savedRate;
     pitchVal.textContent = savedPitch;
@@ -469,32 +456,56 @@
       }
     }
 
-    // Tanya ke Otak AI (Gemini API jika API Key diisi di Pengaturan)
-    async function askGemini(question) {
-      if (!savedApiKey) return null;
-      statusText.textContent = 'Berpikir...';
-      const langInstruction = savedLang === 'en-US' ? 'Reply in English.' :
-                              savedLang === 'ja-JP' ? 'Reply in Japanese.' :
-                              'Jawab dalam Bahasa Indonesia yang santai dan ringkas.';
-      const memText = memories.length > 0 ? `Memori tentang user: ${memories.join('; ')}.` : '';
-      const systemPrompt = `Kamu adalah ${aiName}, asisten pribadi untuk ${userName}. ${memText} Aplikasi yang bisa kamu buka: WhatsApp, Instagram, TikTok, Spotify, YouTube. ${langInstruction} Jawab singkat dan jelas (maksimal 2-3 kalimat agar enak dibacakan suara).`;
+    // Pencarian Otomatis Wikipedia (Gratis Tanpa API Key)
+    async function searchWikipedia(query) {
+      const cleanQuery = query
+        .replace(/^(apa itu|siapa itu|siapa|apa|dimana|di mana|kapan|jelaskan|ceritakan tentang|cari tahu|carikan|tanya)\s+/gi, '')
+        .replace(/\?+/g, '')
+        .trim();
+      if (!cleanQuery) return null;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(savedApiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nPertanyaan user: ${question}` }] }]
-          })
-        });
-        const data = await res.json();
-        const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        return answer ? answer.trim() : null;
-      } catch (err) {
+        statusText.textContent = 'Mencari info...';
+        const searchRes = await fetch(`https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&utf8=&format=json&origin=*&srlimit=1`);
+        const searchData = await searchRes.json();
+        const firstTitle = searchData?.query?.search?.[0]?.title;
+        if (!firstTitle) return null;
+
+        const sumRes = await fetch(`https://id.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle)}`);
+        const sumData = await sumRes.json();
+        if (!sumData?.extract) return null;
+
+        const sentences = sumData.extract.split('. ').slice(0, 2).join('. ');
+        return sentences.endsWith('.') ? sentences : sentences + '.';
+      } catch (e) {
         return null;
       } finally {
         statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
       }
+    }
+
+    // Kalkulator Matematika Sederhana
+    function tryCalculate(text) {
+      let expr = text
+        .replace(/hitung|berapa|hasil dari|hasil/gi, '')
+        .replace(/ditambah|tambah/gi, '+')
+        .replace(/dikurangi|kurang/gi, '-')
+        .replace(/dikali|kali|x/gi, '*')
+        .replace(/dibagi|bagi/gi, '/')
+        .replace(/[^0-9+\-*/().]/g, '');
+
+      if (/[0-9]/.test(expr) && /[+\-*/]/.test(expr)) {
+        try {
+          const result = Function(`"use strict"; return (${expr})`)();
+          if (typeof result === 'number' && isFinite(result)) {
+            const formatted = Number.isInteger(result) ? result : result.toFixed(2);
+            return savedLang === 'en-US' ? `The answer is ${formatted}.` :
+                   savedLang === 'ja-JP' ? `答えは${formatted}です。` :
+                   `Hasilnya ${formatted}.`;
+          }
+        } catch (e) {}
+      }
+      return null;
     }
 
     function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -552,6 +563,25 @@
       if (text.includes('cuaca') || text.includes('weather') || text.includes('天気')) {
         const weatherReply = await getWeather();
         reply(weatherReply);
+        return;
+      }
+
+      // Cek Tanggal & Hari
+      if (text.includes('tanggal') || text.includes('hari apa') || text.includes('date')) {
+        const now = new Date();
+        const tgl = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        reply(
+          savedLang === 'en-US' ? `Today is ${now.toDateString()}.` :
+          savedLang === 'ja-JP' ? `今日は${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日です。` :
+          `Hari ini ${tgl}.`
+        );
+        return;
+      }
+
+      // Kalkulator Matematika
+      const calcResult = tryCalculate(text);
+      if (calcResult) {
+        reply(calcResult);
         return;
       }
 
@@ -617,21 +647,28 @@
           savedLang === 'ja-JP' ? `こんにちは ${userName}！何か手伝いましょうか？` :
           `Halo ${userName}! Ada apa nih?`
         );
+      } else if (text.includes('joke') || text.includes('lucu')) {
+        reply(pickRandom([
+          'Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!',
+          'Kucing apa yang romantis? Kucing-ta padamu.'
+        ]));
       } else {
-        // Jika ada API Key Gemini, tanya langsung ke otak AI!
-        if (savedApiKey) {
-          const aiAnswer = await askGemini(cmd);
-          if (aiAnswer) {
-            reply(aiAnswer);
-            return;
-          }
-        }
+        // Cek Memori User dulu
         const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
-        if (matchedMem) reply(`${matchedMem}.`);
-        else reply(
-          savedLang === 'en-US' ? `I heard you, ${userName}. Add a Gemini API Key in Settings so I can answer any question!` :
-          savedLang === 'ja-JP' ? `わかりました、${userName}。設定でGemini API Keyを追加すると何でも答えられます。` :
-          `Belum ngerti, ${userName}. Isi API Key Gemini di menu Pengaturan supaya aku bisa jawab pertanyaan apa aja!`
+        if (matchedMem) {
+          reply(`${matchedMem}.`);
+          return;
+        }
+        // Cari Otomatis di Wikipedia
+        const wikiAnswer = await searchWikipedia(cmd);
+        if (wikiAnswer) {
+          reply(wikiAnswer);
+          return;
+        }
+        reply(
+          savedLang === 'en-US' ? `Sorry ${userName}, I could not find an answer for that.` :
+          savedLang === 'ja-JP' ? `すみません、${userName}。答えが見つかりませんでした。` :
+          `Maaf ${userName}, aku belum nemu jawaban untuk itu.`
         );
       }
     }
@@ -753,7 +790,6 @@
       userName = userNameInput.value.trim() || 'Bos';
       aiName = aiNameInput.value.trim() || 'Jarvis';
       savedLang = langSelect.value;
-      savedApiKey = apiKeyInput.value.trim();
       savedVoiceName = voiceSelect.value;
       savedPitch = parseFloat(pitchRange.value);
       savedRate = parseFloat(rateRange.value);
@@ -761,7 +797,6 @@
       localStorage.setItem('asistenUserName', userName);
       localStorage.setItem('asistenAiName', aiName);
       localStorage.setItem('asistenLang', savedLang);
-      localStorage.setItem('asistenGeminiKey', savedApiKey);
       localStorage.setItem('asistenVoiceName', savedVoiceName);
       localStorage.setItem('asistenPitch', savedPitch);
       localStorage.setItem('asistenRate', savedRate);
