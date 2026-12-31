@@ -7,14 +7,17 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
-      background: #0f172a; color: #f8fafc; margin: 0; padding: 0;
+      background: #0f172a;
+      background-size: cover;
+      background-position: center;
+      color: #f8fafc; margin: 0; padding: 0;
       display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
     }
 
     /* Header Atas */
     .header {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 16px; background: #1e293b; border-bottom: 1px solid #334155;
+      padding: 12px 16px; background: rgba(30, 41, 59, 0.92); border-bottom: 1px solid #334155;
       flex-shrink: 0;
     }
     .header h1 { font-size: 1.1rem; margin: 0; }
@@ -42,15 +45,15 @@
       border-bottom-right-radius: 4px;
     }
     .msg.ai {
-      align-self: flex-start; background: #1e293b; color: #f8fafc;
+      align-self: flex-start; background: rgba(30, 41, 59, 0.92); color: #f8fafc;
       border-bottom-left-radius: 4px; border: 1px solid #334155;
     }
     .msg .meta { font-size: 0.68rem; color: rgba(255,255,255,0.6); margin-top: 4px; text-align: right; }
-    .msg.ai .meta { text-align: left; color: #64748b; }
+    .msg.ai .meta { text-align: left; color: #94a3b8; }
 
     /* Panel Input Ketik */
     .type-bar {
-      display: flex; gap: 6px; padding: 8px 12px; background: #0f172a;
+      display: flex; gap: 6px; padding: 8px 12px; background: rgba(15, 23, 42, 0.9);
       border-top: 1px solid #1e293b; flex-shrink: 0; max-width: 500px; width: 100%; margin: 0 auto;
     }
     .type-bar input {
@@ -64,7 +67,7 @@
 
     /* Card Box untuk Catatan & Pengaturan */
     .box {
-      background: #1e293b; border-radius: 12px; padding: 14px;
+      background: rgba(30, 41, 59, 0.94); border-radius: 12px; padding: 14px;
       margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
     }
     .box h3 { margin: 0; font-size: 0.92rem; color: #38bdf8; }
@@ -93,7 +96,8 @@
     /* Bottom Navigation Bar (3 Tombol) */
     .bottom-bar {
       display: flex; justify-content: space-around; align-items: center;
-      background: #1e293b; border-top: 1px solid #334155; padding: 8px 10px 28px;
+      background: rgba(30, 41, 59, 0.95); border-top: 1px solid #334155;
+      padding: 8px 10px calc(28px + env(safe-area-inset-bottom));
       flex-shrink: 0; position: relative;
     }
     .nav-btn {
@@ -151,7 +155,7 @@
       </div>
     </div>
 
-    <!-- TAB PENGATURAN (Nama, Bahasa, Suara Custom) -->
+    <!-- TAB PENGATURAN (Nama, Bahasa, Suara Custom, Background & File Audio) -->
     <div id="tabSettings" class="hidden">
       <div class="box">
         <h3>Nama & Bahasa</h3>
@@ -185,6 +189,23 @@
         <div class="row">
           <button class="btn-save" id="testVoiceBtn" style="background:#3b82f6; flex:1;">Tes Suara</button>
           <button class="btn-save" id="saveSettingsBtn" style="flex:1;">Simpan</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Custom Background & File Suara</h3>
+        <div class="row" style="flex-direction:column; align-items:flex-start;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">Foto Background:</span>
+          <input type="file" id="bgUpload" accept="image/*" style="width:100%;">
+          <button class="del-btn" id="resetBgBtn" style="margin:4px 0 0 0;">Reset Background</button>
+        </div>
+        <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:6px;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">File Suara Respon (MP3/WAV):</span>
+          <input type="file" id="audioUpload" accept="audio/*" style="width:100%;">
+          <div style="display:flex; gap:6px; width:100%; margin-top:4px;">
+            <button class="btn-save" id="testCustomAudioBtn" style="background:#3b82f6; flex:1; padding:6px;">Tes File Suara</button>
+            <button class="del-btn" id="resetAudioBtn" style="margin:0; padding:6px 10px;">Hapus</button>
+          </div>
         </div>
       </div>
 
@@ -355,7 +376,11 @@
     }
     function reply(text) {
       addMessage('ai', text);
-      speakTextOnly(text);
+      if (customAudioData) {
+        playCustomAudio();
+      } else {
+        speakTextOnly(text);
+      }
     }
     renderChat();
 
@@ -451,7 +476,7 @@
     });
     textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition (Auto Bahasa + Mode Panggil Nama)
+    // Speech Recognition (Auto Bahasa + Mode Panggil Nama 1 Detik)
     const micBtn = document.getElementById('micBtn');
     const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -465,7 +490,7 @@
     } else {
       recognition = new SpeechRecognition();
       recognition.lang = savedLang;
-      recognition.interimResults = false;
+      recognition.interimResults = true;
 
       micBtn.addEventListener('click', () => {
         showTab('chat');
@@ -500,16 +525,29 @@
         }
       };
 
+      let silenceTimer = null;
+      let pendingTranscript = '';
+
       recognition.onresult = (event) => {
-        const transcript = event.results[event.results.length - 1][0].transcript.trim();
+        const res = event.results[event.results.length - 1];
+        const transcript = res[0].transcript.trim();
         const lower = transcript.toLowerCase();
-        if (isWakeMode) {
-          if (lower.includes(aiName.toLowerCase())) {
+
+        if (!isWakeMode) {
+          if (res.isFinal) processCommand(transcript);
+          return;
+        }
+
+        // Mode Otomatis: deteksi nama AI + timer diam 1 detik
+        if (lower.includes(aiName.toLowerCase())) {
+          pendingTranscript = transcript;
+          clearTimeout(silenceTimer);
+          silenceTimer = setTimeout(() => {
+            const cmd = pendingTranscript.toLowerCase().replace(aiName.toLowerCase(), '').trim() || 'halo';
+            pendingTranscript = '';
             showTab('chat');
-            processCommand(lower.replace(aiName.toLowerCase(), '').trim() || 'halo');
-          }
-        } else {
-          processCommand(transcript);
+            processCommand(cmd);
+          }, 1000);
         }
       };
 
@@ -547,6 +585,81 @@
       if (recognition) recognition.lang = savedLang;
       showTab('chat');
       reply(savedLang === 'en-US' ? `Settings saved!` : savedLang === 'ja-JP' ? `設定を保存しました。` : `Pengaturan disimpan, ${userName}!`);
+    });
+
+    // --- Custom Background Foto ---
+    const bgUpload = document.getElementById('bgUpload');
+    const resetBgBtn = document.getElementById('resetBgBtn');
+
+    function applySavedBg() {
+      const savedBg = localStorage.getItem('asistenBgImage');
+      if (savedBg) {
+        document.body.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url('${savedBg}')`;
+      } else {
+        document.body.style.backgroundImage = 'none';
+      }
+    }
+    applySavedBg();
+
+    bgUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          localStorage.setItem('asistenBgImage', reader.result);
+          applySavedBg();
+        } catch (err) {
+          alert('Ukuran foto terlalu besar! Coba pilih foto yang lebih kecil.');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    resetBgBtn.addEventListener('click', () => {
+      localStorage.removeItem('asistenBgImage');
+      bgUpload.value = '';
+      applySavedBg();
+    });
+
+    // --- Custom File Suara (MP3/WAV) ---
+    const audioUpload = document.getElementById('audioUpload');
+    const testCustomAudioBtn = document.getElementById('testCustomAudioBtn');
+    const resetAudioBtn = document.getElementById('resetAudioBtn');
+    let customAudioData = localStorage.getItem('asistenCustomAudio') || '';
+
+    function playCustomAudio() {
+      if (!customAudioData) return false;
+      const audio = new Audio(customAudioData);
+      audio.play().catch(() => {});
+      return true;
+    }
+
+    audioUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          localStorage.setItem('asistenCustomAudio', reader.result);
+          customAudioData = reader.result;
+          alert('File suara berhasil disimpan!');
+        } catch (err) {
+          alert('Ukuran file audio terlalu besar! Pakai klip pendek (di bawah 2 MB).');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    testCustomAudioBtn.addEventListener('click', () => {
+      if (!playCustomAudio()) alert('Belum ada file suara yang di-upload.');
+    });
+
+    resetAudioBtn.addEventListener('click', () => {
+      localStorage.removeItem('asistenCustomAudio');
+      customAudioData = '';
+      audioUpload.value = '';
+      alert('File suara dihapus.');
     });
   </script>
 </body>
