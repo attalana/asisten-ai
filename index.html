@@ -520,7 +520,7 @@
       recognition.onend = () => {
         micBtn.classList.remove('listening');
         if (isWakeMode) {
-          setTimeout(() => { try { recognition.start(); } catch (e) {} }, 400);
+          setTimeout(() => { try { recognition.start(); } catch (e) {} }, 100);
         } else {
           statusText.textContent = 'Siap diajak ngobrol';
         }
