@@ -476,12 +476,13 @@
     });
     textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition (Auto Bahasa + Mode Panggil Nama 1 Detik)
+    // Speech Recognition (Auto Bahasa + Indikator Transkrip Langsung)
     const micBtn = document.getElementById('micBtn');
     const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isWakeMode = false;
+    let isRecognizing = false;
 
     if (!SpeechRecognition) {
       statusText.textContent = 'Browser tidak mendukung mic suara';
@@ -491,24 +492,31 @@
       recognition = new SpeechRecognition();
       recognition.lang = savedLang;
       recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      function startSafe() {
+        if (isRecognizing) return;
+        recognition.lang = savedLang;
+        try {
+          recognition.start();
+        } catch (e) {}
+      }
 
       micBtn.addEventListener('click', () => {
         showTab('chat');
-        recognition.lang = savedLang;
         recognition.continuous = isWakeMode;
-        try { recognition.start(); } catch (e) {}
+        startSafe();
       });
 
       wakeToggleBtn.addEventListener('click', () => {
         isWakeMode = !isWakeMode;
-        recognition.lang = savedLang;
         if (isWakeMode) {
           wakeToggleBtn.classList.add('on');
           wakeToggleBtn.textContent = 'Auto: ON';
           micBtn.classList.add('wake');
           statusText.textContent = `Auto aktif! Panggil "${aiName}"`;
           recognition.continuous = true;
-          try { recognition.start(); } catch (e) {}
+          startSafe();
         } else {
           wakeToggleBtn.classList.remove('on');
           wakeToggleBtn.textContent = 'Auto: OFF';
@@ -519,6 +527,7 @@
       });
 
       recognition.onstart = () => {
+        isRecognizing = true;
         if (!isWakeMode) {
           micBtn.classList.add('listening');
           statusText.textContent = 'Mendengar... silakan bicara';
@@ -532,6 +541,11 @@
         const res = event.results[event.results.length - 1];
         const transcript = res[0].transcript.trim();
         const lower = transcript.toLowerCase();
+
+        // Tampilkan apa yang sedang didengar mic di status atas biar gampang dicek
+        if (isWakeMode) {
+          statusText.textContent = `Terdengar: "${transcript}"`;
+        }
 
         if (!isWakeMode) {
           if (res.isFinal) processCommand(transcript);
@@ -552,13 +566,16 @@
       };
 
       recognition.onerror = (event) => {
+        isRecognizing = false;
         statusText.textContent = 'Mic error: ' + event.error;
       };
 
       recognition.onend = () => {
+        isRecognizing = false;
         micBtn.classList.remove('listening');
         if (isWakeMode) {
-          setTimeout(() => { try { recognition.start(); } catch (e) {} }, 100);
+          // Jeda 300ms jauh lebih stabil di Chrome Android agar mic tidak stuck
+          setTimeout(() => startSafe(), 300);
         } else {
           statusText.textContent = 'Siap diajak ngobrol';
         }
