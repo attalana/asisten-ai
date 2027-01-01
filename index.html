@@ -101,9 +101,10 @@
     }
     .del-btn {
       background: #ef4444; color: white; border: none; border-radius: 6px;
-      padding: 4px 8px; font-size: 0.72rem; cursor: pointer;
+      padding: 4px 8px; font-size: 0.72rem; cursor: pointer; flex-shrink: 0;
     }
     .file-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .reminder-time { font-size: 0.72rem; color: #94a3b8; display: block; margin-top: 2px; }
 
     /* Bottom Navigation Bar (3 Tombol) */
     .bottom-bar {
@@ -219,8 +220,12 @@
     <!-- TAB 1 (KIRI): Riwayat Obrolan -->
     <div id="tabChat" class="chat-container"></div>
 
-    <!-- TAB 2 (KANAN): Catatan, Memori & File Tersimpan -->
+    <!-- TAB 2 (KANAN): Pengingat, Catatan, File Tersimpan & Memori -->
     <div id="tabNotes" class="hidden">
+      <div class="box">
+        <h3>Daftar Pengingat <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(bilang "ingetin...")</span></h3>
+        <ul id="reminderList"></ul>
+      </div>
       <div class="box">
         <h3>Daftar Catatan / Tugas</h3>
         <ul id="todoList"></ul>
@@ -387,6 +392,7 @@
       } else if (tab === 'notes') {
         tabNotes.classList.remove('hidden');
         navNotesBtn.classList.add('active');
+        renderReminders();
       } else if (tab === 'settings') {
         tabSettings.classList.remove('hidden');
       }
@@ -560,6 +566,7 @@
     const enableNotifBtn = document.getElementById('enableNotifBtn');
     const testNotifBtn = document.getElementById('testNotifBtn');
     const notifStatusText = document.getElementById('notifStatusText');
+    const reminderListEl = document.getElementById('reminderList');
 
     function updateNotifStatus() {
       if (!('Notification' in window)) {
@@ -592,7 +599,40 @@
 
     // Daftar pengingat tersimpan (di-check tiap 1 detik)
     let reminders = JSON.parse(localStorage.getItem('asistenReminders')) || [];
-    function saveReminders() { localStorage.setItem('asistenReminders', JSON.stringify(reminders)); }
+    function saveReminders() {
+      localStorage.setItem('asistenReminders', JSON.stringify(reminders));
+      renderReminders();
+    }
+    window.deleteReminder = (idx) => {
+      reminders.splice(idx, 1);
+      saveReminders();
+    };
+    function renderReminders() {
+      if (!reminderListEl) return;
+      if (reminders.length === 0) {
+        reminderListEl.innerHTML = '<li style="color:#64748b; border:none;">Belum ada pengingat aktif.</li>';
+        return;
+      }
+      const sorted = reminders
+        .map((r, i) => ({ ...r, origIdx: i }))
+        .sort((a, b) => a.time - b.time);
+
+      reminderListEl.innerHTML = sorted.map((r, idx) => {
+        const waktuStr = new Date(r.time).toLocaleString('id-ID', {
+          day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        return `
+          <li>
+            <div>
+              <span>${idx + 1}. ${r.text}</span>
+              <span class="reminder-time">⏰ ${waktuStr}</span>
+            </div>
+            <button class="del-btn" onclick="deleteReminder(${r.origIdx})">Hapus</button>
+          </li>
+        `;
+      }).join('');
+    }
+    renderReminders();
 
     setInterval(() => {
       const now = Date.now();
@@ -604,12 +644,12 @@
       }
     }, 1000);
 
-    function parseReminder(cmd) {
+    function parseReminder(cmd, requireKeyword = true) {
       const low = cmd.toLowerCase();
-      if (!/(ingetin|ingatkan|pengingat|remind)/.test(low)) return null;
+      if (requireKeyword && !/(ingetin|ingatkan|pengingat|remind)/.test(low)) return null;
 
       let targetTime = null;
-      let text = cmd.replace(/^(tolong\s+)?(ingetin|ingatkan|pengingat|remind)(\s+gw|\s+gue|\s+aku|\s+saya|\s+me)?\s*/i, '').trim();
+      let text = cmd.replace(/^(tolong\s+)?(ganti\s+)?(ingetin|ingatkan|pengingat|remind)(\s+gw|\s+gue|\s+aku|\s+saya|\s+me)?\s*/i, '').trim();
 
       // 1. Cek format: "5 menit lagi", "30 detik lagi", "1 jam lagi"
       const relMatch = text.match(/(\d+)\s*(detik|menit|jam)\s*lagi/i);
@@ -1027,7 +1067,109 @@
       const words = text.split(/\s+/).filter(Boolean);
       addMessage('user', cmd);
 
-      // Cek perintah pengingat / notifikasi
+      // === PERINTAH GANTI (REVISI CATATAN / PENGINGAT / MEMORY) ===
+      if (/^(tolong\s+)?ganti\s+(catatan|tugas)\b/i.test(raw)) {
+        const rest = cmd.replace(/^(tolong\s+)?ganti\s+(catatan|tugas)\s*/i, '').trim();
+        const numMatch = rest.match(/^(?:nomor|no)\s*(\d+)\s*(?:jadi|menjadi)?\s*(.+)$/i);
+        if (numMatch) {
+          const idx = parseInt(numMatch[1], 10) - 1;
+          const isiBaru = numMatch[2].trim();
+          if (idx >= 0 && idx < todos.length && isiBaru) {
+            todos[idx] = isiBaru;
+            saveTodos();
+            reply(`Siap, catatan nomor ${idx + 1} sudah diganti jadi "${isiBaru}".`);
+          } else {
+            reply(`Catatan nomor ${idx + 1} tidak ditemukan.`);
+          }
+          return;
+        }
+        const isiBaru = rest.replace(/^(?:jadi|menjadi)\s*/i, '').trim();
+        if (todos.length > 0 && isiBaru) {
+          todos[todos.length - 1] = isiBaru;
+          saveTodos();
+          reply(`Siap, catatan terakhir diganti jadi "${isiBaru}".`);
+        } else {
+          reply('Belum ada catatan untuk diganti atau isi barunya kosong.');
+        }
+        return;
+      }
+
+      if (/^(tolong\s+)?ganti\s+(pengingat|ingetin|reminder)\b/i.test(raw)) {
+        const rest = cmd.replace(/^(tolong\s+)?ganti\s+(pengingat|ingetin|reminder)\s*(?:jadi|menjadi)?\s*/i, '').trim();
+        if (reminders.length === 0) {
+          reply('Belum ada pengingat yang bisa diganti.');
+          return;
+        }
+        const parsed = parseReminder(rest, false);
+        if (parsed) {
+          reminders[reminders.length - 1] = parsed;
+          saveReminders();
+          const waktuStr = new Date(parsed.time).toLocaleString('id-ID', {
+            day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          });
+          reply(`Siap, pengingat terakhir diganti jadi "${parsed.text}" pada ${waktuStr}.`);
+        } else if (rest) {
+          reminders[reminders.length - 1].text = rest;
+          saveReminders();
+          reply(`Siap, isi pengingat terakhir diganti jadi "${rest}".`);
+        } else {
+          reply('Sebutkan isi atau waktu baru untuk mengganti pengingatnya ya.');
+        }
+        return;
+      }
+
+      if (/^(tolong\s+)?ganti\s+(memory|memori)\b/i.test(raw)) {
+        const isiBaru = cmd.replace(/^(tolong\s+)?ganti\s+(memory|memori)\s*(?:jadi|menjadi)?\s*/i, '').trim();
+        if (memories.length > 0 && isiBaru) {
+          memories[memories.length - 1] = isiBaru;
+          saveMemories();
+          reply(`Siap, memory terakhir diganti jadi "${isiBaru}".`);
+        } else {
+          reply('Belum ada memory untuk diganti atau isi barunya kosong.');
+        }
+        return;
+      }
+
+      // === DAFTAR & HAPUS PENGINGAT VIA SUARA/KETIK ===
+      if (text.includes('hapus semua pengingat') || text.includes('kosongkan pengingat')) {
+        reminders = [];
+        saveReminders();
+        reply('Semua pengingat sudah dihapus.');
+        return;
+      }
+      if (text.startsWith('hapus pengingat ')) {
+        const target = text.replace(/^hapus pengingat\s+/, '').trim();
+        const num = parseInt(target, 10);
+        if (!isNaN(num) && num >= 1 && num <= reminders.length) {
+          const removed = reminders.splice(num - 1, 1)[0];
+          saveReminders();
+          reply(`Pengingat nomor ${num} ("${removed.text}") sudah dihapus.`);
+          return;
+        }
+        const idx = reminders.findIndex(r => normalizeText(r.text).includes(target));
+        if (idx !== -1) {
+          const removed = reminders.splice(idx, 1)[0];
+          saveReminders();
+          reply(`Pengingat "${removed.text}" sudah dihapus.`);
+        } else {
+          reply(`Pengingat "${target}" tidak ditemukan.`);
+        }
+        return;
+      }
+      if (text.includes('daftar pengingat') || text.includes('lihat pengingat') || text.includes('semua pengingat') || text.includes('apa aja pengingat')) {
+        if (reminders.length === 0) {
+          reply('Belum ada pengingat aktif saat ini.');
+        } else {
+          const listStr = reminders.map((r, i) => {
+            const w = new Date(r.time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            return `${i + 1}. ${r.text} (${w})`;
+          }).join('; ');
+          reply(`Daftar pengingatmu (${reminders.length} item): ${listStr}.`);
+        }
+        return;
+      }
+
+      // Cek perintah pengingat / notifikasi baru
       const newReminder = parseReminder(cmd);
       if (newReminder) {
         if ('Notification' in window && Notification.permission === 'default') {
@@ -1313,7 +1455,7 @@
         return;
       }
       if (text.includes('bisa apa') || text.includes('fitur apa') || text.includes('bantu apa')) {
-        reply(`Aku bisa setel pengingat notifikasi, cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
+        reply(`Aku bisa setel pengingat notifikasi, ganti catatan/pengingat/memory kalau salah ngomong, cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
         return;
       }
       if (hasSimilar(text, ['terima kasih', 'makasih', 'thanks', 'thank you', 'arigato'])) {
@@ -1387,7 +1529,7 @@
       reply(tReply(
         pickRandom([
           `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
-          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, pengingat, isi file, atau hapus catatan?`
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, pengingat, isi file, atau ganti/hapus catatan?`
         ]),
         `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, reminders, saved notes, files, or opening an app.`,
         `すみません、${userName}。まだよくわかりませんでした。`
