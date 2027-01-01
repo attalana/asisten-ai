@@ -10,6 +10,7 @@
       background: #0f172a;
       background-size: cover;
       background-position: center;
+      background-repeat: no-repeat;
       color: #f8fafc; margin: 0; padding: 0;
       display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
     }
@@ -82,7 +83,7 @@
       flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
       border-radius: 8px; padding: 8px 10px; font-size: 0.85rem;
     }
-    .slider-label { font-size: 0.78rem; color: #cbd5e1; width: 70px; }
+    .slider-label { font-size: 0.78rem; color: #cbd5e1; width: 78px; }
     input[type="range"] { flex: 1; accent-color: #3b82f6; }
     .btn-save {
       background: #10b981; color: white; border: none; border-radius: 8px;
@@ -285,6 +286,21 @@
           <input type="file" id="bgUpload" accept="image/*" style="width:100%;">
           <button class="del-btn" id="resetBgBtn" style="margin:4px 0 0 0;">Reset Background</button>
         </div>
+        <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:6px; width:100%;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">Atur Posisi & Zoom Background:</span>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Kiri/Kanan</span>
+            <input type="range" id="bgPosX" min="0" max="100" value="50">
+          </div>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Atas/Bawah</span>
+            <input type="range" id="bgPosY" min="0" max="100" value="50">
+          </div>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Zoom (%)</span>
+            <input type="range" id="bgZoom" min="50" max="250" value="100">
+          </div>
+        </div>
         <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:6px;">
           <span style="font-size:0.78rem; color:#cbd5e1;">File Suara Respon (MP3/WAV):</span>
           <input type="file" id="audioUpload" accept="audio/*" style="width:100%;">
@@ -433,9 +449,10 @@
 
       if (selectedVoice) {
         utter.voice = selectedVoice;
+        // Jangan set utter.lang saat voice sudah dipilih agar Chrome Android tidak mengabaikan suara custom
+      } else {
+        utter.lang = langSelect.value || savedLang;
       }
-      // Selalu ikuti pilihan "Bahasa AI", jangan ditimpa bahasa voice
-      utter.lang = langSelect.value || savedLang;
 
       utter.pitch = parseFloat(pitchRange.value) || savedPitch;
       utter.rate = parseFloat(rateRange.value) || savedRate;
@@ -744,7 +761,7 @@
           );
         }
       } finally {
-        statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
+        statusText.textContent = isWakeMode ? `Auto aktif! Silakan bicara...` : 'Siap diajak ngobrol';
       }
     }
 
@@ -772,7 +789,7 @@
       } catch (e) {
         return null;
       } finally {
-        statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
+        statusText.textContent = isWakeMode ? `Auto aktif! Silakan bicara...` : 'Siap diajak ngobrol';
       }
     }
 
@@ -885,7 +902,7 @@
       const topName = bestIntent[1] >= 2 ? bestIntent[0] : 'chat';
 
       if (topName === 'schedule') {
-        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan'];
+        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan','ini','itu'];
         const keywords = words.filter(w => w.length >= 1 && !stopWords.includes(w));
 
         const matchedTodos = todos.filter(t => {
@@ -1103,7 +1120,7 @@
     });
     textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Indikator Langsung)
+    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Mode Auto Langsung Kirim)
     const micBtn = document.getElementById('micBtn');
     const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1141,7 +1158,7 @@
           wakeToggleBtn.classList.add('on');
           wakeToggleBtn.textContent = 'Auto: ON';
           micBtn.classList.add('wake');
-          statusText.textContent = `Auto aktif! Panggil "${aiName}"`;
+          statusText.textContent = 'Auto aktif! Silakan bicara...';
           recognition.continuous = true;
           startSafe();
         } else {
@@ -1167,27 +1184,25 @@
       recognition.onresult = (event) => {
         const res = event.results[event.results.length - 1];
         const transcript = res[0].transcript.trim();
-        const lower = transcript.toLowerCase();
-
-        if (isWakeMode) {
-          statusText.textContent = `Terdengar: "${transcript}"`;
-        }
+        if (!transcript) return;
 
         if (!isWakeMode) {
           if (res.isFinal) processCommand(transcript);
           return;
         }
 
-        if (hasSimilar(lower, [aiName.toLowerCase()])) {
-          pendingTranscript = transcript;
-          clearTimeout(silenceTimer);
-          silenceTimer = setTimeout(() => {
-            const cmd = pendingTranscript.toLowerCase().replace(aiName.toLowerCase(), '').trim() || 'halo';
-            pendingTranscript = '';
-            showTab('chat');
-            processCommand(cmd);
-          }, 1000);
-        }
+        statusText.textContent = `Terdengar: "${transcript}"`;
+        pendingTranscript = transcript;
+
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(() => {
+          const nameRegex = new RegExp(`\\b${aiName}\\b`, 'gi');
+          const cmd = pendingTranscript.replace(nameRegex, '').trim();
+          pendingTranscript = '';
+
+          showTab('chat');
+          processCommand(cmd || 'halo');
+        }, 1000);
       };
 
       recognition.onerror = (event) => {
@@ -1245,19 +1260,45 @@
       applyTheme(val);
     });
 
-    // --- Custom Background Foto ---
+    // --- Custom Background Foto + Kontrol Posisi & Zoom ---
     const bgUpload = document.getElementById('bgUpload');
     const resetBgBtn = document.getElementById('resetBgBtn');
+    const bgPosX = document.getElementById('bgPosX');
+    const bgPosY = document.getElementById('bgPosY');
+    const bgZoom = document.getElementById('bgZoom');
+
+    let savedBgX = localStorage.getItem('asistenBgPosX') || '50';
+    let savedBgY = localStorage.getItem('asistenBgPosY') || '50';
+    let savedBgZoom = localStorage.getItem('asistenBgZoom') || '100';
+
+    bgPosX.value = savedBgX;
+    bgPosY.value = savedBgY;
+    bgZoom.value = savedBgZoom;
 
     function applySavedBg() {
       const savedBg = localStorage.getItem('asistenBgImage');
       if (savedBg) {
         document.body.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url('${savedBg}')`;
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+        document.body.style.backgroundPosition = `${bgPosX.value}% ${bgPosY.value}%`;
+        document.body.style.backgroundSize = bgZoom.value === '100' ? 'cover' : `${bgZoom.value}% auto`;
       } else {
         document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
       }
     }
     applySavedBg();
+
+    [bgPosX, bgPosY, bgZoom].forEach(el => {
+      el.addEventListener('input', () => {
+        localStorage.setItem('asistenBgPosX', bgPosX.value);
+        localStorage.setItem('asistenBgPosY', bgPosY.value);
+        localStorage.setItem('asistenBgZoom', bgZoom.value);
+        applySavedBg();
+      });
+    });
 
     bgUpload.addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -1266,6 +1307,10 @@
       reader.onload = () => {
         try {
           localStorage.setItem('asistenBgImage', reader.result);
+          bgPosX.value = 50; bgPosY.value = 50; bgZoom.value = 100;
+          localStorage.setItem('asistenBgPosX', '50');
+          localStorage.setItem('asistenBgPosY', '50');
+          localStorage.setItem('asistenBgZoom', '100');
           applySavedBg();
         } catch (err) {
           alert('Ukuran foto terlalu besar! Coba pilih foto yang lebih kecil.');
