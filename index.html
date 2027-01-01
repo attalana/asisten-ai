@@ -418,7 +418,7 @@
     pitchRange.addEventListener('input', () => pitchVal.textContent = pitchRange.value);
     rateRange.addEventListener('input', () => rateVal.textContent = rateRange.value);
 
-    // Load Suara Custom (prioritaskan suara network/online yang lebih natural)
+    // Load Suara Custom (bahasa terpilih di atas, urut A ke Z)
     let availableVoices = [];
     function populateVoices() {
       availableVoices = window.speechSynthesis.getVoices();
@@ -427,11 +427,10 @@
 
       availableVoices
         .sort((a, b) => {
-          const aLang = a.lang.startsWith(targetLang) ? 2 : 0;
-          const bLang = b.lang.startsWith(targetLang) ? 2 : 0;
-          const aNet = /network|google|online|natural/i.test(a.name) ? 1 : 0;
-          const bNet = /network|google|online|natural/i.test(b.name) ? 1 : 0;
-          return (bLang + bNet) - (aLang + aNet);
+          const aMatch = a.lang.startsWith(targetLang) ? 0 : 1;
+          const bMatch = b.lang.startsWith(targetLang) ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+          return a.name.localeCompare(b.name);
         })
         .forEach(v => {
           const opt = document.createElement('option');
