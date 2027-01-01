@@ -348,6 +348,12 @@
     const statusText = document.getElementById('status');
     const titleText = document.getElementById('titleText');
 
+    // State global untuk Speech Recognition & TTS anti feedback loop
+    let recognition = null;
+    let isWakeMode = false;
+    let isRecognizing = false;
+    let isSpeaking = false;
+
     // Tab Navigasi
     const tabChat = document.getElementById('tabChat');
     const tabNotes = document.getElementById('tabNotes');
@@ -446,44 +452,53 @@
       const synth = window.speechSynthesis;
       synth.cancel();
 
-      if (availableVoices.length === 0) {
-        availableVoices = synth.getVoices();
-      }
-
-      const targetLang = (langSelect.value || savedLang).slice(0, 2);
+      const voices = synth.getVoices();
       const chosenName = voiceSelect.value || savedVoiceName;
-      let selectedVoice = availableVoices.find(v => v.name === chosenName);
+      let selectedVoice = voices.find(v => v.name === chosenName || v.voiceURI === chosenName);
 
-      // Jika disetel Otomatis, cari suara network/Google yang paling natural sesuai bahasa
       if (!selectedVoice) {
+        const targetLang = (langSelect.value || savedLang).slice(0, 2);
         selectedVoice =
-          availableVoices.find(v => v.lang.startsWith(targetLang) && /network|google|natural/i.test(v.name)) ||
-          availableVoices.find(v => v.lang.startsWith(targetLang));
+          voices.find(v => v.lang.startsWith(targetLang) && /network|google|natural/i.test(v.name)) ||
+          voices.find(v => v.lang.startsWith(targetLang));
       }
 
-      // Pecah teks per kalimat agar ada jeda napas yang natural
-      const chunks = text.match(/[^.!?;\n]+[.!?;]?/g) || [text];
-      const pitchValNum = parseFloat(pitchRange.value) || 1.05;
-      const rateValNum = parseFloat(rateRange.value) || 1.0;
+      const utter = new SpeechSynthesisUtterance(text);
+      if (selectedVoice) {
+        utter.voice = selectedVoice;
+        utter.lang = selectedVoice.lang;
+      } else {
+        utter.lang = langSelect.value || savedLang;
+      }
 
-      chunks.forEach((chunk, index) => {
-        const cleanChunk = chunk.trim();
-        if (!cleanChunk) return;
+      utter.pitch = parseFloat(pitchRange.value) || 1.05;
+      utter.rate = parseFloat(rateRange.value) || 1.0;
 
-        const utter = new SpeechSynthesisUtterance(cleanChunk);
-        if (selectedVoice) {
-          utter.voice = selectedVoice;
-          // Jangan set utter.lang saat voice sudah dipilih agar Chrome Android tidak mengabaikan suara custom
-        } else {
-          utter.lang = langSelect.value || savedLang;
+      // Matikan mic sementara saat AI mulai bicara agar tidak mendengar suaranya sendiri
+      utter.onstart = () => {
+        isSpeaking = true;
+        if (recognition && isRecognizing) {
+          try { recognition.stop(); } catch (e) {}
         }
-        utter.pitch = pitchValNum;
-        utter.rate = rateValNum;
+      };
 
+      // Nyalakan mic lagi setelah AI selesai bicara (+ jeda 500ms biar tidak kena gema)
+      utter.onend = () => {
         setTimeout(() => {
-          synth.speak(utter);
-        }, index === 0 ? 40 : 0);
-      });
+          isSpeaking = false;
+          if (isWakeMode && recognition && !isRecognizing) {
+            try { recognition.start(); } catch (e) {}
+          }
+        }, 500);
+      };
+
+      utter.onerror = () => {
+        isSpeaking = false;
+      };
+
+      setTimeout(() => {
+        synth.speak(utter);
+      }, 150);
     }
 
     testVoiceBtn.addEventListener('click', () => {
@@ -844,6 +859,51 @@
     }
 
     let lastUserSpeech = '';
+    // Konteks obrolan sementara (Short-Term Memory)
+    let chatContext = {
+      topic: null,
+      targetDate: null,
+      label: ''
+    };
+
+    function formatDateIndo(dateObj) {
+      return dateObj.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+
+    function getRelativeDate(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d;
+    }
+
+    // Pencarian pintar di Todos & Memories berdasarkan kata kunci atau tanggal
+    function findScheduleMatches(keywords, dateObj) {
+      const checkMatch = (str) => {
+        const norm = normalizeText(str);
+        if (dateObj) {
+          const dayNum = String(dateObj.getDate());
+          const monthName = dateObj.toLocaleDateString('id-ID', { month: 'long' }).toLowerCase();
+          const weekday = dateObj.toLocaleDateString('id-ID', { weekday: 'long' }).toLowerCase();
+          const hasDay = new RegExp(`\\b${dayNum}\\b`).test(norm);
+          const hasMonth = norm.includes(monthName);
+          const hasWeekday = norm.includes(weekday);
+          if ((hasDay && hasMonth) || (hasDay && !keywords.length) || hasWeekday) return true;
+        }
+        if (keywords.length > 0) {
+          return keywords.some(kw => norm.includes(kw) || (kw.length >= 4 && hasSimilar(norm, [kw])));
+        }
+        return false;
+      };
+
+      const matchedTodos = todos.filter(checkMatch);
+      const matchedMem = memories.filter(m => {
+        if (!keywords.length && !dateObj) return false;
+        return checkMatch(m);
+      });
+      return [...matchedTodos, ...matchedMem];
+    }
 
     async function processCommand(cmd) {
       const raw = cmd.toLowerCase().trim();
@@ -870,7 +930,42 @@
         return;
       }
 
-      // 1. Catat Memory / Simpan Obrolan / Catat Tugas
+      // 1. Hapus / Kelola Catatan via Suara & Ketik
+      if (text.includes('hapus semua catatan') || text.includes('hapus semua tugas') || text.includes('kosongkan catatan')) {
+        todos = [];
+        saveTodos();
+        reply('Semua catatan sudah dihapus.');
+        return;
+      }
+      if (text.startsWith('hapus catatan ') || text.startsWith('hapus tugas ')) {
+        const target = text.replace(/^hapus (catatan|tugas)\s+/, '').trim();
+        const num = parseInt(target, 10);
+        if (!isNaN(num) && num >= 1 && num <= todos.length) {
+          const removed = todos.splice(num - 1, 1)[0];
+          saveTodos();
+          reply(`Catatan nomor ${num} ("${removed}") sudah dihapus.`);
+          return;
+        }
+        const idx = todos.findIndex(t => normalizeText(t).includes(target));
+        if (idx !== -1) {
+          const removed = todos.splice(idx, 1)[0];
+          saveTodos();
+          reply(`Catatan "${removed}" sudah dihapus.`);
+        } else {
+          reply(`Tidak ketemu catatan yang mengandung "${target}".`);
+        }
+        return;
+      }
+      if (text.includes('ringkasan jadwal') || text.includes('semua catatan') || text.includes('daftar catatan') || text.includes('lihat catatan')) {
+        if (todos.length === 0) {
+          reply('Belum ada catatan atau jadwal yang tersimpan.');
+        } else {
+          reply(`Ringkasan catatanmu (${todos.length} item): ${todos.map((t, i) => `${i + 1}. ${t}`).join('; ')}.`);
+        }
+        return;
+      }
+
+      // 2. Catat Memory / Simpan Obrolan / Catat Tugas
       if (raw.includes('catat memory') || raw.includes('catat memori') || raw.includes('remember that')) {
         const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
         if (fact) {
@@ -895,20 +990,29 @@
         if (isi) {
           todos.push(isi);
           saveTodos();
-          reply(tReply('Tercatat.', 'Noted.', 'メモしました。'));
+          reply(tReply(`Tercatat: "${isi}".`, 'Noted.', 'メモしました。'));
         }
         return;
       }
       lastUserSpeech = cmd;
 
-      // === 2. INTENT SCORING (Baca keseluruhan kalimat) ===
+      // === 3. DETEKSI TANGGAL RELATIF DARI KALIMAT ===
+      let explicitDate = null;
+      let explicitLabel = '';
+      if (text.includes('lusa')) { explicitDate = getRelativeDate(2); explicitLabel = 'lusa'; }
+      else if (text.includes('besok')) { explicitDate = getRelativeDate(1); explicitLabel = 'besok'; }
+      else if (text.includes('kemarin') || text.includes('kemaren')) { explicitDate = getRelativeDate(-1); explicitLabel = 'kemarin'; }
+      else if (text.includes('hari ini')) { explicitDate = getRelativeDate(0); explicitLabel = 'hari ini'; }
+
+      // === 4. INTENT SCORING (Baca keseluruhan kalimat + konteks) ===
       const countMatch = (kws) => kws.reduce((sum, kw) => sum + (hasSimilar(text, [kw]) ? 1 : 0), 0);
 
       const scores = {
         schedule: countMatch(['jadwal', 'acara', 'kegiatan', 'agenda', 'tugas', 'rencana', 'catatan', 'ngapain']) * 3
           + (/\b\d{1,2}\b/.test(text) && !text.includes('jam') ? 2 : 0)
-          + (hasSimilar(text, ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember']) ? 2 : 0),
-        dateRelative: (text.includes('lusa') || text.includes('besok') || text.includes('kemarin') || text.includes('kemaren')) ? 6 : 0,
+          + (hasSimilar(text, ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember']) ? 2 : 0)
+          + (text.includes('bulan ini') ? 2 : 0),
+        dateRelative: explicitDate ? 5 : 0,
         dateToday: countMatch(['tanggal', 'hari apa', 'date']) * 2 + (text.includes('sekarang') || text.includes('hari ini') ? 2 : 0),
         monthToday: countMatch(['bulan', 'month']) * 2 + (text.includes('sekarang') && text.includes('bulan') ? 2 : 0),
         yearToday: countMatch(['tahun', 'year']) * 2 + (text.includes('sekarang') && text.includes('tahun') ? 2 : 0),
@@ -919,32 +1023,48 @@
         wiki: /^(apa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan|cari tahu|carikan)\b/i.test(text) ? 4 : 0
       };
 
-      if (scores.schedule >= 3 && scores.dateToday > 0) scores.dateToday = 0;
+      if (scores.schedule >= 3) {
+        scores.dateToday = 0;
+        scores.dateRelative = 0;
+        scores.monthToday = 0;
+      }
       if (scores.dateRelative > 0) scores.dateToday = 0;
 
       const bestIntent = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
       const topName = bestIntent[1] >= 2 ? bestIntent[0] : 'chat';
 
+      // --- JAWABAN JADWAL (Dukungan Konteks Tanggal + Bulan Ini) ---
       if (topName === 'schedule') {
-        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan','ini','itu'];
-        const keywords = words.filter(w => w.length >= 1 && !stopWords.includes(w));
+        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan','ini','itu','ya','ga','tidak','dong','nih','besok','lusa','kemarin','kemaren','hari'];
+        let keywords = words.filter(w => w.length >= 1 && !stopWords.includes(w));
 
-        const matchedTodos = todos.filter(t => {
-          const tn = normalizeText(t);
-          if (keywords.length === 0) return true;
-          return keywords.some(kw => tn.includes(kw));
-        });
+        let useDate = explicitDate;
+        let useLabel = explicitLabel;
 
-        const matchedMem = memories.filter(m => {
-          const mn = normalizeText(m);
-          return keywords.length > 0 && keywords.some(kw => mn.includes(kw));
-        });
+        // Jika user cuma tanya "ada jadwal ga?" setelah sebelumnya tanya "besok hari apa?"
+        if (!useDate && keywords.length === 0 && chatContext.topic === 'date' && chatContext.targetDate) {
+          useDate = chatContext.targetDate;
+          useLabel = chatContext.label;
+        }
 
-        const allMatches = [...matchedTodos, ...matchedMem];
+        // Jika user tanya "bulan ini ada jadwal apa aja"
+        if (text.includes('bulan ini') && !useDate) {
+          const curMonth = new Date().toLocaleDateString('id-ID', { month: 'long' }).toLowerCase();
+          keywords.push(curMonth);
+          useLabel = `bulan ${curMonth}`;
+        }
+
+        chatContext = { topic: 'schedule', targetDate: useDate, label: useLabel };
+
+        const allMatches = findScheduleMatches(keywords, useDate);
         if (allMatches.length > 0) {
-          reply(`Yang tercatat untuk pertanyaanmu: ${allMatches.join('; ')}.`);
+          const prefix = useLabel ? `Jadwal untuk ${useLabel}: ` : 'Yang tercatat untuk pertanyaanmu: ';
+          reply(`${prefix}${allMatches.join('; ')}.`);
         } else if (todos.length > 0) {
-          reply(`Tidak ada catatan yang cocok dengan "${keywords.join(' ')}". Semua catatan kamu: ${todos.join('; ')}.`);
+          const info = useLabel || keywords.join(' ');
+          reply(info
+            ? `Tidak ada catatan khusus untuk ${info}. Semua catatanmu saat ini: ${todos.join('; ')}.`
+            : `Semua catatanmu saat ini: ${todos.join('; ')}.`);
         } else {
           reply('Belum ada jadwal atau catatan yang tersimpan.');
         }
@@ -952,14 +1072,8 @@
       }
 
       if (topName === 'dateRelative') {
-        const getDateOffset = (days) => {
-          const d = new Date();
-          d.setDate(d.getDate() + days);
-          return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        };
-        if (text.includes('lusa')) reply(`Lusa itu hari ${getDateOffset(2)}.`);
-        else if (text.includes('besok')) reply(`Besok itu hari ${getDateOffset(1)}.`);
-        else reply(`Kemarin itu hari ${getDateOffset(-1)}.`);
+        chatContext = { topic: 'date', targetDate: explicitDate, label: explicitLabel };
+        reply(`${explicitLabel.charAt(0).toUpperCase() + explicitLabel.slice(1)} itu hari ${formatDateIndo(explicitDate)}.`);
         return;
       }
 
@@ -979,9 +1093,9 @@
       }
       if (topName === 'dateToday') {
         const now = new Date();
-        const tgl = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        chatContext = { topic: 'date', targetDate: now, label: 'hari ini' };
         reply(tReply(
-          `Hari ini ${tgl}.`,
+          `Hari ini ${formatDateIndo(now)}.`,
           `Today is ${now.toDateString()}.`,
           `今日は${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日です。`
         ));
@@ -990,7 +1104,7 @@
       if (topName === 'timeToday') {
         const now = new Date();
         const t = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-        reply(tReply(`Jam ${t}, ${userName}.`, `It is ${t}.`, `今は${t}です。`));
+        reply(tReply(`Sekarang jam ${t}, ${userName}.`, `It is ${t}.`, `今は${t}です。`));
         return;
       }
       if (topName === 'appsList') {
@@ -1002,6 +1116,7 @@
         return;
       }
       if (topName === 'weather') {
+        chatContext = { topic: 'weather', targetDate: null, label: '' };
         const weatherReply = await getWeather();
         reply(weatherReply);
         return;
@@ -1044,13 +1159,13 @@
         }
       }
 
-      // Obrolan Santai
+      // Obrolan Santai & Kepribadian AI
       if (text === aiName.toLowerCase() || hasSimilar(text, ['halo', 'hai', 'hello', 'hey', 'pagi', 'siang', 'sore', 'malam']) || raw.includes('こんにちは')) {
         reply(tReply(
           pickRandom([
             `Halo ${userName}! Ada yang bisa dibantu?`,
-            `Iya ${userName}, mau ngobrol apa nih?`,
-            `Hai ${userName}! Siap dengerin.`
+            `Iya ${userName}, mau tanya atau catat apa hari ini?`,
+            `Hai ${userName}! Siap bantu.`
           ]),
           `Hello ${userName}! How can I help?`,
           `こんにちは ${userName}！何か手伝いましょうか？`
@@ -1065,12 +1180,23 @@
         ));
         return;
       }
+      if (text.includes('bisa apa') || text.includes('fitur apa') || text.includes('bantu apa')) {
+        reply(`Aku bisa cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
+        return;
+      }
       if (hasSimilar(text, ['terima kasih', 'makasih', 'thanks', 'thank you', 'arigato'])) {
         reply(tReply(
-          pickRandom([`Sama-sama, ${userName}!`, `Santai aja, ${userName}!`]),
+          pickRandom([`Sama-sama, ${userName}!`, `Santai aja, ${userName}!`, `Sip, senang bisa bantu.`]),
           `You're welcome, ${userName}!`,
           `どういたしまして、${userName}！`
         ));
+        return;
+      }
+      if (hasSimilar(text, ['keren', 'mantap', 'bagus', 'hebat', 'pintar', 'jago'])) {
+        reply(pickRandom([
+          `Terima kasih, ${userName}! Kalau ada fitur lain yang mau ditambah, tinggal bilang saja.`,
+          `Makasih! Sistem ini terus kita kembangkan bareng.`
+        ]));
         return;
       }
       if (hasSimilar(text, ['bosan', 'bosen', 'gabut', 'bored'])) {
@@ -1094,7 +1220,8 @@
           pickRandom([
             'Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!',
             'Kucing apa yang romantis? Kucing-ta padamu.',
-            'Kenapa keyboard tidak pernah jatuh? Karena selalu ada tombol Enter-nya.'
+            'Kenapa keyboard tidak pernah jatuh? Karena selalu ada tombol Enter-nya.',
+            'Apa bedanya semut sama orang? Orang bisa kesemutan, semut nggak bisa keorangan.'
           ]),
           'Why do chickens close their eyes when crowing? Because they already memorized the script!',
           '布団が吹っ飛んだ！'
@@ -1128,7 +1255,7 @@
       reply(tReply(
         pickRandom([
           `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
-          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal di catatan, isi file, atau buka aplikasi?`
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, isi file, atau hapus catatan?`
         ]),
         `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, saved notes, files, or opening an app.`,
         `すみません、${userName}。まだよくわかりませんでした。`
@@ -1144,13 +1271,10 @@
     });
     textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
 
-    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Mode Auto Langsung Kirim)
+    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Mode Auto Anti Feedback Loop)
     const micBtn = document.getElementById('micBtn');
     const wakeToggleBtn = document.getElementById('wakeToggleBtn');
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isWakeMode = false;
-    let isRecognizing = false;
 
     if (!SpeechRecognition) {
       statusText.textContent = 'Browser tidak mendukung mic suara';
@@ -1163,7 +1287,7 @@
       recognition.maxAlternatives = 1;
 
       function startSafe() {
-        if (isRecognizing) return;
+        if (isRecognizing || isSpeaking) return;
         recognition.lang = 'id-ID';
         try {
           recognition.start();
@@ -1206,6 +1330,8 @@
       let pendingTranscript = '';
 
       recognition.onresult = (event) => {
+        if (isSpeaking) return; // Abaikan suara saat AI sedang bicara
+
         const res = event.results[event.results.length - 1];
         const transcript = res[0].transcript.trim();
         if (!transcript) return;
@@ -1220,6 +1346,7 @@
 
         clearTimeout(silenceTimer);
         silenceTimer = setTimeout(() => {
+          if (isSpeaking) return;
           const nameRegex = new RegExp(`\\b${aiName}\\b`, 'gi');
           const cmd = pendingTranscript.replace(nameRegex, '').trim();
           pendingTranscript = '';
@@ -1237,9 +1364,9 @@
       recognition.onend = () => {
         isRecognizing = false;
         micBtn.classList.remove('listening');
-        if (isWakeMode) {
+        if (isWakeMode && !isSpeaking) {
           setTimeout(() => startSafe(), 300);
-        } else {
+        } else if (!isWakeMode) {
           statusText.textContent = 'Siap diajak ngobrol';
         }
       };
