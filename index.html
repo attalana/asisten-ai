@@ -611,7 +611,7 @@
       let targetTime = null;
       let text = cmd.replace(/^(tolong\s+)?(ingetin|ingatkan|pengingat|remind)(\s+gw|\s+gue|\s+aku|\s+saya|\s+me)?\s*/i, '').trim();
 
-      // Cek format: "5 menit lagi", "30 detik lagi", "1 jam lagi"
+      // 1. Cek format: "5 menit lagi", "30 detik lagi", "1 jam lagi"
       const relMatch = text.match(/(\d+)\s*(detik|menit|jam)\s*lagi/i);
       if (relMatch) {
         const val = parseInt(relMatch[1], 10);
@@ -621,7 +621,36 @@
         text = text.replace(relMatch[0], '').trim();
       }
 
-      // Cek format: "jam 14:30" atau "pukul 07.00"
+      // 2. Cek format tanggal: "tanggal 28 januari" atau "28 januari" (opsional pakai "jam 08:00")
+      const months = {
+        januari: 0, februari: 1, maret: 2, april: 3, mei: 4, juni: 5,
+        juli: 6, agustus: 7, september: 8, oktober: 9, november: 10, desember: 11
+      };
+      const dateMatch = text.match(/(?:tanggal\s+)?(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)/i);
+      if (!targetTime && dateMatch) {
+        const day = parseInt(dateMatch[1], 10);
+        const month = months[dateMatch[2].toLowerCase()];
+        const now = new Date();
+        let year = now.getFullYear();
+        const d = new Date(year, month, day, 8, 0, 0, 0); // Default jam 08:00 pagi
+
+        // Kalau tanggalnya sudah lewat tahun ini, otomatis setel untuk tahun depan
+        if (d.getTime() <= Date.now()) {
+          d.setFullYear(year + 1);
+        }
+
+        // Cek kalau ada tambahan jam, misal: "ingetin tanggal 28 januari jam 14:30"
+        const timeMatch = text.match(/(?:jam|pukul)\s*(\d{1,2})[:.](\d{2})/i);
+        if (timeMatch) {
+          d.setHours(parseInt(timeMatch[1], 10), parseInt(timeMatch[2], 10), 0, 0);
+          text = text.replace(timeMatch[0], '').trim();
+        }
+
+        targetTime = d.getTime();
+        text = text.replace(dateMatch[0], '').trim();
+      }
+
+      // 3. Cek format jam saja: "jam 14:30" atau "pukul 07.00"
       const absMatch = text.match(/(?:jam|pukul)\s*(\d{1,2})[:.](\d{2})/i);
       if (!targetTime && absMatch) {
         const d = new Date();
@@ -1007,8 +1036,10 @@
         }
         reminders.push(newReminder);
         saveReminders();
-        const waktuStr = new Date(newReminder.time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        reply(`Siap! Aku akan ingetin "${newReminder.text}" pada pukul ${waktuStr}.`);
+        const waktuStr = new Date(newReminder.time).toLocaleString('id-ID', {
+          day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        reply(`Siap! Aku akan ingetin "${newReminder.text}" pada ${waktuStr}.`);
         return;
       }
 
