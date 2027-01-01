@@ -415,6 +415,62 @@
     }
     renderMemories();
 
+    // --- Fungsi Deteksi Typo (Levenshtein Distance) ---
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .replace(/[^a-z0-9\s+\-*/]/g, ' ')
+        .replace(/\bbrapa\b/g, 'berapa')
+        .replace(/\bskrang\b|\bskrg\b/g, 'sekarang')
+        .replace(/\bgmn\b|\bgimna\b/g, 'gimana')
+        .replace(/\bthn\b/g, 'tahun')
+        .replace(/\bbln\b/g, 'bulan')
+        .replace(/\btgl\b/g, 'tanggal')
+        .replace(/\bapk\b/g, 'aplikasi')
+        .replace(/\byg\b/g, 'yang')
+        .replace(/\bga\b|\bgak\b|\bgk\b/g, 'tidak')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    // Cek apakah salah satu kata kunci cocok (termasuk typo ringan)
+    function hasSimilar(text, keywords) {
+      const words = text.split(/\s+/);
+      return keywords.some(kw => {
+        if (kw.includes(' ')) return text.includes(kw);
+        return words.some(w => {
+          if (w === kw) return true;
+          if (w.length < 4 || kw.length < 4) return false;
+          const maxDist = kw.length <= 5 ? 1 : 2;
+          return levenshtein(w, kw) <= maxDist;
+        });
+      });
+    }
+
+    function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+    function tReply(idText, enText, jaText) {
+      if (savedLang === 'en-US') return enText;
+      if (savedLang === 'ja-JP') return jaText;
+      return idText;
+    }
+
     // Ambil Cuaca Real-Time (Open-Meteo, Gratis Tanpa API Key)
     async function getWeather() {
       const fallbackCoords = { lat: -6.5971, lon: 106.8060, city: 'Bogor' };
@@ -429,11 +485,11 @@
         else if (code >= 51 && code <= 67) { descId = 'hujan'; descEn = 'rainy'; descJp = '雨'; }
         else if (code >= 80) { descId = 'hujan deras'; descEn = 'heavy rain'; descJp = '大雨'; }
 
-        return savedLang === 'en-US'
-          ? `The weather in ${cityLabel} is currently ${descEn} with a temperature of ${temp}°C.`
-          : savedLang === 'ja-JP'
-          ? `${cityLabel}の現在の天気は${descJp}、気温は${temp}度です。`
-          : `Cuaca di ${cityLabel} sekarang ${descId} dengan suhu sekitar ${temp}°C.`;
+        return tReply(
+          `Cuaca di ${cityLabel} sekarang ${descId} dengan suhu sekitar ${temp}°C.`,
+          `The weather in ${cityLabel} is currently ${descEn} with a temperature of ${temp}°C.`,
+          `${cityLabel}の現在の天気は${descJp}、気温は${temp}度です。`
+        );
       };
 
       try {
@@ -447,19 +503,21 @@
         try {
           return await fetchWeather(fallbackCoords.lat, fallbackCoords.lon, fallbackCoords.city);
         } catch (err) {
-          return savedLang === 'en-US' ? 'Sorry, I could not fetch the weather right now.' :
-                 savedLang === 'ja-JP' ? 'すみません、今天気を取得できませんでした。' :
-                 'Maaf, gagal mengambil data cuaca sekarang.';
+          return tReply(
+            'Maaf, gagal mengambil data cuaca sekarang.',
+            'Sorry, I could not fetch the weather right now.',
+            'すみません、今は天気を取得できませんでした。'
+          );
         }
       } finally {
         statusText.textContent = isWakeMode ? `Auto aktif! Panggil "${aiName}"` : 'Siap diajak ngobrol';
       }
     }
 
-    // Pencarian Otomatis Wikipedia (Gratis Tanpa API Key)
+    // Pencarian Otomatis Wikipedia (Hanya untuk pertanyaan info)
     async function searchWikipedia(query) {
       const cleanQuery = query
-        .replace(/^(apa itu|siapa itu|siapa|apa|dimana|di mana|kapan|jelaskan|ceritakan tentang|cari tahu|carikan|tanya)\s+/gi, '')
+        .replace(/^(apa itu|siapa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan tentang|cari tahu|carikan)\s+/gi, '')
         .replace(/\?+/g, '')
         .trim();
       if (!cleanQuery) return null;
@@ -499,178 +557,258 @@
           const result = Function(`"use strict"; return (${expr})`)();
           if (typeof result === 'number' && isFinite(result)) {
             const formatted = Number.isInteger(result) ? result : result.toFixed(2);
-            return savedLang === 'en-US' ? `The answer is ${formatted}.` :
-                   savedLang === 'ja-JP' ? `答えは${formatted}です。` :
-                   `Hasilnya ${formatted}.`;
+            return tReply(
+              `Hasilnya ${formatted}.`,
+              `The answer is ${formatted}.`,
+              `答えは${formatted}です。`
+            );
           }
         } catch (e) {}
       }
       return null;
     }
 
-    function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
     let lastUserSpeech = '';
 
     async function processCommand(cmd) {
-      const text = cmd.toLowerCase();
+      const raw = cmd.toLowerCase().trim();
+      const text = normalizeText(cmd);
       addMessage('user', cmd);
 
-      // Catat Memory / Simpan Obrolan
-      if (text.includes('catat memory') || text.includes('catat memori') || text.includes('remember that')) {
+      // 1. Catat Memory / Simpan Obrolan
+      if (raw.includes('catat memory') || raw.includes('catat memori') || raw.includes('remember that')) {
         const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
         if (fact) {
           memories.push(fact);
           saveMemories();
-          reply(
-            savedLang === 'en-US' ? 'Saved to memory.' :
-            savedLang === 'ja-JP' ? '記憶に保存しました。' :
-            `Siap ${userName}, dicatat ke memory.`
-          );
+          reply(tReply(`Siap ${userName}, dicatat ke memory.`, 'Saved to memory.', '記憶に保存しました。'));
         }
         return;
       }
-      if (text.includes('simpan obrolan ini') || text.includes('simpen obrolan ini')) {
+      if (raw.includes('simpan obrolan ini') || raw.includes('simpen obrolan ini')) {
         if (lastUserSpeech) {
           memories.push(lastUserSpeech);
           saveMemories();
-          reply(
-            savedLang === 'en-US' ? 'Last message saved.' :
-            savedLang === 'ja-JP' ? 'さっきの会話を保存しました。' :
-            'Obrolan tadi sudah disimpan.'
-          );
+          reply(tReply('Obrolan tadi sudah disimpan.', 'Last message saved.', 'さっきの会話を保存しました。'));
         } else {
-          reply(
-            savedLang === 'en-US' ? 'No previous message to save.' :
-            savedLang === 'ja-JP' ? '保存する前の会話がありません。' :
-            'Belum ada obrolan sebelumnya.'
-          );
+          reply(tReply('Belum ada obrolan sebelumnya.', 'No previous message to save.', '保存する前の会話がありません。'));
         }
         return;
       }
       lastUserSpeech = cmd;
 
-      // Tanya Daftar Aplikasi
-      if (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) {
-        reply(
-          savedLang === 'en-US' ? 'I can open WhatsApp, Instagram, TikTok, Spotify, and YouTube.' :
-          savedLang === 'ja-JP' ? 'WhatsApp、Instagram、TikTok、Spotify、YouTubeを開けます。' :
-          'Aku bisa membuka WhatsApp, Instagram, TikTok, Spotify, dan YouTube.'
-        );
+      // 2. Cek Tahun, Bulan, Tanggal, Hari, Jam
+      if (hasSimilar(text, ['tahun', 'year'])) {
+        const thn = new Date().getFullYear();
+        reply(tReply(`Sekarang tahun ${thn}, ${userName}.`, `It is ${thn}.`, `今は${thn}年です。`));
+        return;
+      }
+      if (hasSimilar(text, ['bulan', 'month'])) {
+        const now = new Date();
+        reply(tReply(
+          `Sekarang bulan ${now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}.`,
+          `It is ${now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.`,
+          `今は${now.getFullYear()}年${now.getMonth() + 1}月です。`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['tanggal', 'hari apa', 'date'])) {
+        const now = new Date();
+        const tgl = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        reply(tReply(
+          `Hari ini ${tgl}.`,
+          `Today is ${now.toDateString()}.`,
+          `今日は${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日です。`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['jam', 'pukul', 'time']) || raw.includes('今何時')) {
+        const now = new Date();
+        const t = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+        reply(tReply(`Jam ${t}, ${userName}.`, `It is ${t}.`, `今は${t}です。`));
         return;
       }
 
-      // Cek Cuaca Hari Ini
-      if (text.includes('cuaca') || text.includes('weather') || text.includes('天気')) {
+      // 3. Tanya Daftar Aplikasi
+      if (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) {
+        reply(tReply(
+          'Aku bisa membuka WhatsApp, Instagram, TikTok, Spotify, dan YouTube.',
+          'I can open WhatsApp, Instagram, TikTok, Spotify, and YouTube.',
+          'WhatsApp、Instagram、TikTok、Spotify、YouTubeを開けます。'
+        ));
+        return;
+      }
+
+      // 4. Cek Cuaca
+      if (hasSimilar(text, ['cuaca', 'weather', 'hujan', 'panas']) || raw.includes('天気')) {
         const weatherReply = await getWeather();
         reply(weatherReply);
         return;
       }
 
-      // Cek Tanggal & Hari
-      if (text.includes('tanggal') || text.includes('hari apa') || text.includes('date')) {
-        const now = new Date();
-        const tgl = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        reply(
-          savedLang === 'en-US' ? `Today is ${now.toDateString()}.` :
-          savedLang === 'ja-JP' ? `今日は${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日です。` :
-          `Hari ini ${tgl}.`
-        );
-        return;
-      }
-
-      // Kalkulator Matematika
+      // 5. Kalkulator Matematika
       const calcResult = tryCalculate(text);
       if (calcResult) {
         reply(calcResult);
         return;
       }
 
-      // Buka Aplikasi
-      if (text.includes('tiktok') || text.includes('tik tok')) {
-        reply(
-          savedLang === 'en-US' ? 'Opening TikTok.' :
-          savedLang === 'ja-JP' ? 'TikTokを開きます。' :
-          'Membuka TikTok.'
-        );
+      // 6. Buka Aplikasi (dengan toleransi typo)
+      if (hasSimilar(text, ['tiktok', 'tik tok']) || text === 'tt' || text.includes('buka tt')) {
+        reply(tReply('Membuka TikTok.', 'Opening TikTok.', 'TikTokを開きます。'));
         window.open('https://www.tiktok.com', '_blank');
-      } else if (text.includes('instagram') || text.includes('ig ') || text === 'ig' || text.includes('buka ig')) {
-        reply(
-          savedLang === 'en-US' ? 'Opening Instagram.' :
-          savedLang === 'ja-JP' ? 'Instagramを開きます。' :
-          'Membuka Instagram.'
-        );
+        return;
+      }
+      if (hasSimilar(text, ['instagram', 'insta']) || text === 'ig' || text.includes('buka ig')) {
+        reply(tReply('Membuka Instagram.', 'Opening Instagram.', 'Instagramを開きます。'));
         window.open('https://www.instagram.com', '_blank');
-      } else if (text.includes('whatsapp') || text.includes('wa ')) {
+        return;
+      }
+      if (hasSimilar(text, ['whatsapp', 'watsap']) || text === 'wa' || text.includes('buka wa')) {
         const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
-        reply(
-          savedLang === 'en-US' ? 'Opening WhatsApp.' :
-          savedLang === 'ja-JP' ? 'WhatsAppを開きます。' :
-          'Membuka WhatsApp.'
-        );
+        reply(tReply('Membuka WhatsApp.', 'Opening WhatsApp.', 'WhatsAppを開きます。'));
         window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
-      } else if (text.includes('musik') || text.includes('spotify') || text.includes('music')) {
-        reply(
-          savedLang === 'en-US' ? 'Opening Spotify.' :
-          savedLang === 'ja-JP' ? 'Spotifyを開きます。' :
-          'Membuka Spotify.'
-        );
+        return;
+      }
+      if (hasSimilar(text, ['spotify', 'musik', 'music', 'lagu'])) {
+        reply(tReply('Membuka Spotify.', 'Opening Spotify.', 'Spotifyを開きます。'));
         window.open('https://open.spotify.com', '_blank');
-      } else if (text.includes('youtube')) {
-        reply(
-          savedLang === 'en-US' ? 'Opening YouTube.' :
-          savedLang === 'ja-JP' ? 'YouTubeを開きます。' :
-          'Membuka YouTube.'
-        );
+        return;
+      }
+      if (hasSimilar(text, ['youtube', 'yutub']) || text === 'yt' || text.includes('buka yt')) {
+        reply(tReply('Membuka YouTube.', 'Opening YouTube.', 'YouTubeを開きます。'));
         window.open('https://www.youtube.com', '_blank');
-      } else if (text.includes('jam') || text.includes('time') || text.includes('今何時')) {
-        const now = new Date();
-        const t = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
-        reply(
-          savedLang === 'en-US' ? `It is ${t}.` :
-          savedLang === 'ja-JP' ? `今は${t}です。` :
-          `Jam ${t}, ${userName}.`
-        );
-      } else if (text.includes('catat ')) {
-        const isi = text.split('catat ').slice(1).join('catat ').trim();
+        return;
+      }
+
+      // 7. Catat Tugas
+      if (raw.includes('catat ')) {
+        const isi = raw.split('catat ').slice(1).join('catat ').trim();
         if (isi) {
           todos.push(isi);
           saveTodos();
-          reply(
-            savedLang === 'en-US' ? 'Noted.' :
-            savedLang === 'ja-JP' ? 'メモしました。' :
-            'Tercatat.'
-          );
+          reply(tReply('Tercatat.', 'Noted.', 'メモしました。'));
         }
-      } else if (text.includes('halo') || text.includes('hai') || text.includes('hello') || text.includes('こんにちは')) {
-        reply(
-          savedLang === 'en-US' ? `Hello ${userName}! How can I help?` :
-          savedLang === 'ja-JP' ? `こんにちは ${userName}！何か手伝いましょうか？` :
-          `Halo ${userName}! Ada apa nih?`
-        );
-      } else if (text.includes('joke') || text.includes('lucu')) {
-        reply(pickRandom([
-          'Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!',
-          'Kucing apa yang romantis? Kucing-ta padamu.'
-        ]));
-      } else {
-        // Cek Memori User dulu
-        const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
-        if (matchedMem) {
-          reply(`${matchedMem}.`);
-          return;
-        }
-        // Cari Otomatis di Wikipedia
+        return;
+      }
+
+      // 8. Obrolan Santai (Bisa diajak ngobrol)
+      if (text === aiName.toLowerCase() || hasSimilar(text, ['halo', 'hai', 'hello', 'hey', 'pagi', 'siang', 'sore', 'malam']) || raw.includes('こんにちは')) {
+        reply(tReply(
+          pickRandom([
+            `Halo ${userName}! Ada yang bisa dibantu?`,
+            `Iya ${userName}, mau ngobrol apa nih?`,
+            `Hai ${userName}! Siap dengerin.`
+          ]),
+          `Hello ${userName}! How can I help?`,
+          `こんにちは ${userName}！何か手伝いましょうか？`
+        ));
+        return;
+      }
+      if (text.includes('apa kabar') || hasSimilar(text, ['kabar', 'how are you'])) {
+        reply(tReply(
+          pickRandom([
+            `Baik dong, ${userName}! Kamu sendiri gimana?`,
+            `Aman terkendali nih, ${userName}. Lagi sibuk apa?`
+          ]),
+          `I'm running smoothly, ${userName}! How about you?`,
+          `元気ですよ、${userName}！あなたは？`
+        ));
+        return;
+      }
+      if (text.includes('lagi apa') || text.includes('ngapain')) {
+        reply(tReply(
+          pickRandom([
+            `Lagi nungguin kamu ngajak ngobrol aja nih, ${userName}.`,
+            `Lagi standby siap bantu kamu!`
+          ]),
+          `Just waiting to chat with you, ${userName}!`,
+          `${userName}とお話しするのを待っています。`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['terima kasih', 'makasih', 'thanks', 'thank you', 'arigato'])) {
+        reply(tReply(
+          pickRandom([`Sama-sama, ${userName}!`, `Santai aja, ${userName}!`]),
+          `You're welcome, ${userName}!`,
+          `どういたしまして、${userName}！`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['bosan', 'bosen', 'gabut', 'bored'])) {
+        reply(tReply(
+          pickRandom([
+            `Kalau gabut, mau aku ceritain joke atau bukain TikTok?`,
+            `Sini ngobrol dulu atau mau dengerin musik di Spotify?`
+          ]),
+          `If you're bored, want me to tell a joke or open YouTube?`,
+          `暇なら冗談を言いましょうか？`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['capek', 'lelah', 'ngantuk', 'tired'])) {
+        reply(tReply(
+          `Istirahat dulu sebentar, ${userName}. Jangan lupa minum air putih ya.`,
+          `Take a short break, ${userName}. Don't forget to drink some water.`,
+          `少し休んでくださいね、${userName}。`
+        ));
+        return;
+      }
+      if (text.includes('siapa kamu') || text.includes('nama kamu')) {
+        reply(tReply(
+          `Aku ${aiName}, asisten pribadi kamu, ${userName}!`,
+          `I am ${aiName}, your personal assistant!`,
+          `私はあなたのパーソナルアシスタント、${aiName}です。`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['joke', 'lucu', 'lelucon', 'jokes'])) {
+        reply(tReply(
+          pickRandom([
+            'Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!',
+            'Kucing apa yang romantis? Kucing-ta padamu.',
+            'Kenapa keyboard tidak pernah jatuh? Karena selalu ada tombol Enter-nya.'
+          ]),
+          'Why do chickens close their eyes when crowing? Because they already memorized the script!',
+          '布団が吹っ飛んだ！'
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['pintar', 'pinter', 'keren', 'mantap', 'bagus', 'hebat'])) {
+        reply(tReply(
+          pickRandom([`Makasih pujiannya, ${userName}!`, `Haha bisa aja nih, ${userName}!`]),
+          `Thanks a lot, ${userName}!`,
+          `ありがとうございます、${userName}！`
+        ));
+        return;
+      }
+
+      // 9. Cek Memori User
+      const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
+      if (matchedMem) {
+        reply(`${matchedMem}.`);
+        return;
+      }
+
+      // 10. Cari Otomatis di Wikipedia HANYA jika berbentuk pertanyaan informasi
+      const isWikiQuestion = /^(apa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan|cari tahu|carikan)\b/i.test(text);
+      if (isWikiQuestion) {
         const wikiAnswer = await searchWikipedia(cmd);
         if (wikiAnswer) {
           reply(wikiAnswer);
           return;
         }
-        reply(
-          savedLang === 'en-US' ? `Sorry ${userName}, I could not find an answer for that.` :
-          savedLang === 'ja-JP' ? `すみません、${userName}。答えが見つかりませんでした。` :
-          `Maaf ${userName}, aku belum nemu jawaban untuk itu.`
-        );
       }
+
+      // 11. Jawaban Santai jika benar-benar tidak dikenali
+      reply(tReply(
+        pickRandom([
+          `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, atau buka aplikasi?`
+        ]),
+        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, or opening an app.`,
+        `すみません、${userName}。まだよくわかりませんでした。`
+      ));
     }
 
     // Input Ketik
@@ -757,7 +895,7 @@
           return;
         }
 
-        if (lower.includes(aiName.toLowerCase())) {
+        if (hasSimilar(lower, [aiName.toLowerCase()])) {
           pendingTranscript = transcript;
           clearTimeout(silenceTimer);
           silenceTimer = setTimeout(() => {
@@ -804,11 +942,7 @@
       titleText.textContent = `Asisten ${aiName}`;
       if (recognition) recognition.lang = 'id-ID';
       showTab('chat');
-      reply(
-        savedLang === 'en-US' ? `Settings saved!` :
-        savedLang === 'ja-JP' ? `設定を保存しました。` :
-        `Pengaturan disimpan, ${userName}!`
-      );
+      reply(tReply(`Pengaturan disimpan, ${userName}!`, `Settings saved!`, `設定を保存しました。`));
     });
 
     // --- Custom Background Foto ---
