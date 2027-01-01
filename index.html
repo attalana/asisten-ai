@@ -312,6 +312,15 @@
       </div>
 
       <div class="box">
+        <h3>Notifikasi & Pengingat</h3>
+        <div class="row">
+          <button class="btn-save" id="enableNotifBtn" style="background:#3b82f6; flex:1;">Aktifkan Notifikasi</button>
+          <button class="btn-save" id="testNotifBtn" style="background:#10b981; flex:1;">Tes Notif</button>
+        </div>
+        <div id="notifStatusText" style="font-size:0.75rem; color:#94a3b8;">Status: Belum dicek</div>
+      </div>
+
+      <div class="box">
         <button class="del-btn" id="clearChatBtn" style="width:100%; padding:10px; margin:0; font-size:0.85rem;">Hapus Semua Riwayat Obrolan</button>
       </div>
     </div>
@@ -546,6 +555,85 @@
       renderChat();
       showTab('chat');
     });
+
+    // --- Fitur Notifikasi & Pengingat ---
+    const enableNotifBtn = document.getElementById('enableNotifBtn');
+    const testNotifBtn = document.getElementById('testNotifBtn');
+    const notifStatusText = document.getElementById('notifStatusText');
+
+    function updateNotifStatus() {
+      if (!('Notification' in window)) {
+        notifStatusText.textContent = 'Status: Browser tidak mendukung notifikasi.';
+        return;
+      }
+      notifStatusText.textContent = `Status: ${Notification.permission === 'granted' ? 'Aktif ✅' : Notification.permission === 'denied' ? 'Diblokir ❌' : 'Belum diizinkan'}`;
+    }
+    updateNotifStatus();
+
+    function sendNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body });
+      }
+      reply(`⏰ Pengingat: ${body}`);
+    }
+
+    enableNotifBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        alert('Browser kamu tidak mendukung notifikasi.');
+        return;
+      }
+      await Notification.requestPermission();
+      updateNotifStatus();
+    });
+
+    testNotifBtn.addEventListener('click', () => {
+      sendNotification(`Pengingat dari ${aiName}`, 'Notifikasi berhasil terhubung!');
+    });
+
+    // Daftar pengingat tersimpan (di-check tiap 1 detik)
+    let reminders = JSON.parse(localStorage.getItem('asistenReminders')) || [];
+    function saveReminders() { localStorage.setItem('asistenReminders', JSON.stringify(reminders)); }
+
+    setInterval(() => {
+      const now = Date.now();
+      const due = reminders.filter(r => r.time <= now);
+      if (due.length > 0) {
+        reminders = reminders.filter(r => r.time > now);
+        saveReminders();
+        due.forEach(r => sendNotification(`Pengingat dari ${aiName}`, r.text));
+      }
+    }, 1000);
+
+    function parseReminder(cmd) {
+      const low = cmd.toLowerCase();
+      if (!/(ingetin|ingatkan|pengingat|remind)/.test(low)) return null;
+
+      let targetTime = null;
+      let text = cmd.replace(/^(tolong\s+)?(ingetin|ingatkan|pengingat|remind)(\s+gw|\s+gue|\s+aku|\s+saya|\s+me)?\s*/i, '').trim();
+
+      // Cek format: "5 menit lagi", "30 detik lagi", "1 jam lagi"
+      const relMatch = text.match(/(\d+)\s*(detik|menit|jam)\s*lagi/i);
+      if (relMatch) {
+        const val = parseInt(relMatch[1], 10);
+        const unit = relMatch[2].toLowerCase();
+        const ms = unit === 'detik' ? val * 1000 : unit === 'menit' ? val * 60000 : val * 3600000;
+        targetTime = Date.now() + ms;
+        text = text.replace(relMatch[0], '').trim();
+      }
+
+      // Cek format: "jam 14:30" atau "pukul 07.00"
+      const absMatch = text.match(/(?:jam|pukul)\s*(\d{1,2})[:.](\d{2})/i);
+      if (!targetTime && absMatch) {
+        const d = new Date();
+        d.setHours(parseInt(absMatch[1], 10), parseInt(absMatch[2], 10), 0, 0);
+        if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+        targetTime = d.getTime();
+        text = text.replace(absMatch[0], '').trim();
+      }
+
+      if (!targetTime) return null;
+      return { text: text || 'Ada pengingat buat kamu!', time: targetTime };
+    }
 
     // Catatan, File Tersimpan & Memori
     const todoListEl = document.getElementById('todoList');
@@ -910,6 +998,20 @@
       const words = text.split(/\s+/).filter(Boolean);
       addMessage('user', cmd);
 
+      // Cek perintah pengingat / notifikasi
+      const newReminder = parseReminder(cmd);
+      if (newReminder) {
+        if ('Notification' in window && Notification.permission === 'default') {
+          await Notification.requestPermission();
+          updateNotifStatus();
+        }
+        reminders.push(newReminder);
+        saveReminders();
+        const waktuStr = new Date(newReminder.time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        reply(`Siap! Aku akan ingetin "${newReminder.text}" pada pukul ${waktuStr}.`);
+        return;
+      }
+
       // 0. Perintah Buka / Lihat Daftar File Tersimpan
       if (raw.includes('buka file')) {
         const target = raw.replace(/buka file/gi, '').trim();
@@ -1180,7 +1282,7 @@
         return;
       }
       if (text.includes('bisa apa') || text.includes('fitur apa') || text.includes('bantu apa')) {
-        reply(`Aku bisa cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
+        reply(`Aku bisa setel pengingat notifikasi, cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
         return;
       }
       if (hasSimilar(text, ['terima kasih', 'makasih', 'thanks', 'thank you', 'arigato'])) {
@@ -1254,9 +1356,9 @@
       reply(tReply(
         pickRandom([
           `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
-          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, isi file, atau hapus catatan?`
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, pengingat, isi file, atau hapus catatan?`
         ]),
-        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, saved notes, files, or opening an app.`,
+        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, reminders, saved notes, files, or opening an app.`,
         `すみません、${userName}。まだよくわかりませんでした。`
       ));
     }
