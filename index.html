@@ -137,6 +137,11 @@
     .wake-toggle.on { background: #8b5cf6; color: white; border-color: #a78bfa; }
 
     /* === TEMA LIQUID GLASS === */
+    body.theme-glass {
+      background: radial-gradient(circle at 20% 20%, #3b82f6 0%, #1e1b4b 45%, #0f172a 100%);
+      background-attachment: fixed;
+    }
+
     body.theme-glass .header,
     body.theme-glass .bottom-bar,
     body.theme-glass .box,
@@ -148,7 +153,7 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
       box-shadow:
         0 8px 32px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
         inset 0 -1px 0 rgba(255, 255, 255, 0.12);
     }
 
@@ -156,11 +161,11 @@
     body.theme-glass .bottom-bar { border-bottom: none; border-left: none; border-right: none; }
 
     body.theme-glass .msg.user {
-      background: rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.48);
       backdrop-filter: blur(18px) saturate(160%);
       -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.4);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
     }
 
     body.theme-glass .type-bar input[type="text"],
@@ -168,8 +173,8 @@
     body.theme-glass .icon-btn,
     body.theme-glass .row input,
     body.theme-glass .row select {
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.35);
       color: #fff;
     }
 
@@ -177,21 +182,21 @@
       background: rgba(59, 130, 246, 0.5);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 2px solid rgba(255, 255, 255, 0.55);
-      box-shadow: 0 6px 24px rgba(59, 130, 246, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 6px 24px rgba(59, 130, 246, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.7);
     }
     body.theme-glass .mic-btn.wake {
       background: rgba(139, 92, 246, 0.55);
-      box-shadow: 0 6px 24px rgba(139, 92, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+      box-shadow: 0 6px 24px rgba(139, 92, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.7);
     }
     body.theme-glass .mic-btn.listening {
       background: rgba(239, 68, 68, 0.6);
     }
     body.theme-glass .wake-toggle {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.18);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.4);
       color: #fff;
     }
   </style>
@@ -428,10 +433,9 @@
 
       if (selectedVoice) {
         utter.voice = selectedVoice;
-        utter.lang = selectedVoice.lang;
-      } else {
-        utter.lang = langSelect.value || savedLang;
       }
+      // Selalu ikuti pilihan "Bahasa AI", jangan ditimpa bahasa voice
+      utter.lang = langSelect.value || savedLang;
 
       utter.pitch = parseFloat(pitchRange.value) || savedPitch;
       utter.rate = parseFloat(rateRange.value) || savedRate;
@@ -571,7 +575,7 @@
       if (!file) return;
 
       const isText = file.type.startsWith('text/') || /\.(txt|md|csv|json|html|js|css)$/i.test(file.name);
-      const maxSize = 2 * 1024 * 1024; // 2 MB agar aman di localStorage
+      const maxSize = 2 * 1024 * 1024;
       if (file.size > maxSize) {
         reply(`Ukuran file "${file.name}" terlalu besar (maksimal 2 MB agar bisa disimpan di memori browser).`);
         chatFileInput.value = '';
@@ -609,7 +613,6 @@
       chatFileInput.value = '';
     });
 
-    // Cari jawaban dari isi file teks yang tersimpan
     function searchInSavedFiles(query) {
       const textFiles = savedFiles.filter(f => f.isText && f.content);
       if (textFiles.length === 0) return null;
@@ -804,6 +807,7 @@
     async function processCommand(cmd) {
       const raw = cmd.toLowerCase().trim();
       const text = normalizeText(cmd);
+      const words = text.split(/\s+/).filter(Boolean);
       addMessage('user', cmd);
 
       // 0. Perintah Buka / Lihat Daftar File Tersimpan
@@ -819,15 +823,13 @@
         return;
       }
       if (raw.includes('daftar file') || raw.includes('file apa saja') || raw.includes('file tersimpan')) {
-        if (savedFiles.length === 0) {
-          reply('Belum ada file yang tersimpan. Tap tombol 📎 untuk upload file.');
-        } else {
-          reply(`File yang tersimpan: ${savedFiles.map(f => f.name).join(', ')}.`);
-        }
+        reply(savedFiles.length === 0
+          ? 'Belum ada file yang tersimpan. Tap tombol 📎 untuk upload file.'
+          : `File yang tersimpan: ${savedFiles.map(f => f.name).join(', ')}.`);
         return;
       }
 
-      // 1. Catat Memory / Simpan Obrolan
+      // 1. Catat Memory / Simpan Obrolan / Catat Tugas
       if (raw.includes('catat memory') || raw.includes('catat memori') || raw.includes('remember that')) {
         const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
         if (fact) {
@@ -847,15 +849,85 @@
         }
         return;
       }
+      if (raw.startsWith('catat ')) {
+        const isi = cmd.slice(6).trim();
+        if (isi) {
+          todos.push(isi);
+          saveTodos();
+          reply(tReply('Tercatat.', 'Noted.', 'メモしました。'));
+        }
+        return;
+      }
       lastUserSpeech = cmd;
 
-      // 2. Cek Tahun, Bulan, Tanggal, Hari, Jam
-      if (hasSimilar(text, ['tahun', 'year'])) {
+      // === 2. INTENT SCORING (Baca keseluruhan kalimat) ===
+      const countMatch = (kws) => kws.reduce((sum, kw) => sum + (hasSimilar(text, [kw]) ? 1 : 0), 0);
+
+      const scores = {
+        schedule: countMatch(['jadwal', 'acara', 'kegiatan', 'agenda', 'tugas', 'rencana', 'catatan', 'ngapain']) * 3
+          + (/\b\d{1,2}\b/.test(text) && !text.includes('jam') ? 2 : 0)
+          + (hasSimilar(text, ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember']) ? 2 : 0),
+        dateRelative: (text.includes('lusa') || text.includes('besok') || text.includes('kemarin') || text.includes('kemaren')) ? 6 : 0,
+        dateToday: countMatch(['tanggal', 'hari apa', 'date']) * 2 + (text.includes('sekarang') || text.includes('hari ini') ? 2 : 0),
+        monthToday: countMatch(['bulan', 'month']) * 2 + (text.includes('sekarang') && text.includes('bulan') ? 2 : 0),
+        yearToday: countMatch(['tahun', 'year']) * 2 + (text.includes('sekarang') && text.includes('tahun') ? 2 : 0),
+        timeToday: countMatch(['jam', 'pukul', 'time']) * 3 + (raw.includes('今何時') ? 5 : 0),
+        weather: countMatch(['cuaca', 'weather', 'hujan', 'panas', 'cerah', 'berawan']) * 3 + (raw.includes('天気') ? 5 : 0),
+        appsList: (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) ? 6 : 0,
+        openApp: (text.includes('buka') || text.includes('open') ? 2 : 0) + countMatch(['tiktok', 'instagram', 'whatsapp', 'spotify', 'youtube', 'musik']),
+        wiki: /^(apa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan|cari tahu|carikan)\b/i.test(text) ? 4 : 0
+      };
+
+      if (scores.schedule >= 3 && scores.dateToday > 0) scores.dateToday = 0;
+      if (scores.dateRelative > 0) scores.dateToday = 0;
+
+      const bestIntent = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+      const topName = bestIntent[1] >= 2 ? bestIntent[0] : 'chat';
+
+      if (topName === 'schedule') {
+        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan'];
+        const keywords = words.filter(w => w.length >= 1 && !stopWords.includes(w));
+
+        const matchedTodos = todos.filter(t => {
+          const tn = normalizeText(t);
+          if (keywords.length === 0) return true;
+          return keywords.some(kw => tn.includes(kw));
+        });
+
+        const matchedMem = memories.filter(m => {
+          const mn = normalizeText(m);
+          return keywords.length > 0 && keywords.some(kw => mn.includes(kw));
+        });
+
+        const allMatches = [...matchedTodos, ...matchedMem];
+        if (allMatches.length > 0) {
+          reply(`Yang tercatat untuk pertanyaanmu: ${allMatches.join('; ')}.`);
+        } else if (todos.length > 0) {
+          reply(`Tidak ada catatan yang cocok dengan "${keywords.join(' ')}". Semua catatan kamu: ${todos.join('; ')}.`);
+        } else {
+          reply('Belum ada jadwal atau catatan yang tersimpan.');
+        }
+        return;
+      }
+
+      if (topName === 'dateRelative') {
+        const getDateOffset = (days) => {
+          const d = new Date();
+          d.setDate(d.getDate() + days);
+          return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        };
+        if (text.includes('lusa')) reply(`Lusa itu hari ${getDateOffset(2)}.`);
+        else if (text.includes('besok')) reply(`Besok itu hari ${getDateOffset(1)}.`);
+        else reply(`Kemarin itu hari ${getDateOffset(-1)}.`);
+        return;
+      }
+
+      if (topName === 'yearToday') {
         const thn = new Date().getFullYear();
         reply(tReply(`Sekarang tahun ${thn}, ${userName}.`, `It is ${thn}.`, `今は${thn}年です。`));
         return;
       }
-      if (hasSimilar(text, ['bulan', 'month'])) {
+      if (topName === 'monthToday') {
         const now = new Date();
         reply(tReply(
           `Sekarang bulan ${now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}.`,
@@ -864,7 +936,7 @@
         ));
         return;
       }
-      if (hasSimilar(text, ['tanggal', 'hari apa', 'date'])) {
+      if (topName === 'dateToday') {
         const now = new Date();
         const tgl = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
         reply(tReply(
@@ -874,15 +946,13 @@
         ));
         return;
       }
-      if (hasSimilar(text, ['jam', 'pukul', 'time']) || raw.includes('今何時')) {
+      if (topName === 'timeToday') {
         const now = new Date();
         const t = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
         reply(tReply(`Jam ${t}, ${userName}.`, `It is ${t}.`, `今は${t}です。`));
         return;
       }
-
-      // 3. Tanya Daftar Aplikasi
-      if (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) {
+      if (topName === 'appsList') {
         reply(tReply(
           'Aku bisa membuka WhatsApp, Instagram, TikTok, Spotify, YouTube, dan file yang kamu simpan.',
           'I can open WhatsApp, Instagram, TikTok, Spotify, YouTube, and your saved files.',
@@ -890,61 +960,50 @@
         ));
         return;
       }
-
-      // 4. Cek Cuaca
-      if (hasSimilar(text, ['cuaca', 'weather', 'hujan', 'panas']) || raw.includes('天気')) {
+      if (topName === 'weather') {
         const weatherReply = await getWeather();
         reply(weatherReply);
         return;
       }
 
-      // 5. Kalkulator Matematika
+      // Kalkulator Matematika
       const calcResult = tryCalculate(text);
       if (calcResult) {
         reply(calcResult);
         return;
       }
 
-      // 6. Buka Aplikasi (dengan toleransi typo)
-      if (hasSimilar(text, ['tiktok', 'tik tok']) || text === 'tt' || text.includes('buka tt')) {
-        reply(tReply('Membuka TikTok.', 'Opening TikTok.', 'TikTokを開きます。'));
-        window.open('https://www.tiktok.com', '_blank');
-        return;
-      }
-      if (hasSimilar(text, ['instagram', 'insta']) || text === 'ig' || text.includes('buka ig')) {
-        reply(tReply('Membuka Instagram.', 'Opening Instagram.', 'Instagramを開きます。'));
-        window.open('https://www.instagram.com', '_blank');
-        return;
-      }
-      if (hasSimilar(text, ['whatsapp', 'watsap']) || text === 'wa' || text.includes('buka wa')) {
-        const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
-        reply(tReply('Membuka WhatsApp.', 'Opening WhatsApp.', 'WhatsAppを開きます。'));
-        window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
-        return;
-      }
-      if (hasSimilar(text, ['spotify', 'musik', 'music', 'lagu'])) {
-        reply(tReply('Membuka Spotify.', 'Opening Spotify.', 'Spotifyを開きます。'));
-        window.open('https://open.spotify.com', '_blank');
-        return;
-      }
-      if (hasSimilar(text, ['youtube', 'yutub']) || text === 'yt' || text.includes('buka yt')) {
-        reply(tReply('Membuka YouTube.', 'Opening YouTube.', 'YouTubeを開きます。'));
-        window.open('https://www.youtube.com', '_blank');
-        return;
-      }
-
-      // 7. Catat Tugas
-      if (raw.includes('catat ')) {
-        const isi = raw.split('catat ').slice(1).join('catat ').trim();
-        if (isi) {
-          todos.push(isi);
-          saveTodos();
-          reply(tReply('Tercatat.', 'Noted.', 'メモしました。'));
+      // Buka Aplikasi
+      if (topName === 'openApp') {
+        if (hasSimilar(text, ['tiktok', 'tik tok']) || text === 'tt' || text.includes('buka tt')) {
+          reply(tReply('Membuka TikTok.', 'Opening TikTok.', 'TikTokを開きます。'));
+          window.open('https://www.tiktok.com', '_blank');
+          return;
         }
-        return;
+        if (hasSimilar(text, ['instagram', 'insta']) || text === 'ig' || text.includes('buka ig')) {
+          reply(tReply('Membuka Instagram.', 'Opening Instagram.', 'Instagramを開きます。'));
+          window.open('https://www.instagram.com', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['whatsapp', 'watsap']) || text === 'wa' || text.includes('buka wa')) {
+          const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
+          reply(tReply('Membuka WhatsApp.', 'Opening WhatsApp.', 'WhatsAppを開きます。'));
+          window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['spotify', 'musik', 'music', 'lagu'])) {
+          reply(tReply('Membuka Spotify.', 'Opening Spotify.', 'Spotifyを開きます。'));
+          window.open('https://open.spotify.com', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['youtube', 'yutub']) || text === 'yt' || text.includes('buka yt')) {
+          reply(tReply('Membuka YouTube.', 'Opening YouTube.', 'YouTubeを開きます。'));
+          window.open('https://www.youtube.com', '_blank');
+          return;
+        }
       }
 
-      // 8. Obrolan Santai
+      // Obrolan Santai
       if (text === aiName.toLowerCase() || hasSimilar(text, ['halo', 'hai', 'hello', 'hey', 'pagi', 'siang', 'sore', 'malam']) || raw.includes('こんにちは')) {
         reply(tReply(
           pickRandom([
@@ -962,14 +1021,6 @@
           `Sebagai AI aku tidak punya perasaan atau hari, tapi sistemku berjalan lancar dan siap bantu kamu, ${userName}!`,
           `As an AI I don't have feelings, but everything is running smoothly and ready to help, ${userName}!`,
           `AIなので感情はありませんが、システムは正常に動作していますよ、${userName}！`
-        ));
-        return;
-      }
-      if (text.includes('lagi apa') || text.includes('ngapain')) {
-        reply(tReply(
-          `Lagi standby siap bantu kamu, ${userName}.`,
-          `Just on standby, ready to help you, ${userName}.`,
-          `いつでもお手伝いできるように待機しています、${userName}。`
         ));
         return;
       }
@@ -1010,7 +1061,7 @@
         return;
       }
 
-      // 9. Cek Isi File Tersimpan & Memori User
+      // Cek Isi File Tersimpan & Memori User
       const fileAnswer = searchInSavedFiles(cmd);
       if (fileAnswer) {
         reply(fileAnswer);
@@ -1023,9 +1074,8 @@
         return;
       }
 
-      // 10. Cari Otomatis di Wikipedia HANYA jika berbentuk pertanyaan informasi
-      const isWikiQuestion = /^(apa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan|cari tahu|carikan)\b/i.test(text);
-      if (isWikiQuestion) {
+      // Wikipedia hanya jika intent-nya memang pertanyaan info
+      if (topName === 'wiki') {
         const wikiAnswer = await searchWikipedia(cmd);
         if (wikiAnswer) {
           reply(wikiAnswer);
@@ -1033,13 +1083,13 @@
         }
       }
 
-      // 11. Jawaban Santai jika benar-benar tidak dikenali
+      // Fallback
       reply(tReply(
         pickRandom([
           `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
-          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, isi file, atau buka aplikasi?`
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal di catatan, isi file, atau buka aplikasi?`
         ]),
-        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, saved files, or opening an app.`,
+        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, saved notes, files, or opening an app.`,
         `すみません、${userName}。まだよくわかりませんでした。`
       ));
     }
@@ -1204,7 +1254,7 @@
       if (savedBg) {
         document.body.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url('${savedBg}')`;
       } else {
-        document.body.style.backgroundImage = 'none';
+        document.body.style.backgroundImage = '';
       }
     }
     applySavedBg();
