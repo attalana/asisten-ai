@@ -256,15 +256,15 @@
       <div class="box">
         <h3>Customisasi Suara AI</h3>
         <div class="row">
-          <select id="voiceSelect"><option value="">Suara Bawaan Sistem</option></select>
+          <select id="voiceSelect"><option value="">Otomatis (Paling Natural)</option></select>
         </div>
         <div class="row">
-          <span class="slider-label">Nada: <span id="pitchVal">1.0</span></span>
-          <input type="range" id="pitchRange" min="0.5" max="1.8" step="0.1" value="1.0">
+          <span class="slider-label">Nada: <span id="pitchVal">1.05</span></span>
+          <input type="range" id="pitchRange" min="0.5" max="1.8" step="0.05" value="1.05">
         </div>
         <div class="row">
           <span class="slider-label">Cepat: <span id="rateVal">1.0</span></span>
-          <input type="range" id="rateRange" min="0.7" max="1.6" step="0.1" value="1.0">
+          <input type="range" id="rateRange" min="0.7" max="1.6" step="0.05" value="1.0">
         </div>
         <div class="row">
           <button class="btn-save" id="testVoiceBtn" style="background:#3b82f6; flex:1;">Tes Suara</button>
@@ -397,7 +397,7 @@
     let aiName = localStorage.getItem('asistenAiName') || 'Jarvis';
     let savedLang = localStorage.getItem('asistenLang') || 'id-ID';
     let savedVoiceName = localStorage.getItem('asistenVoiceName') || '';
-    let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.0;
+    let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.05;
     let savedRate = parseFloat(localStorage.getItem('asistenRate')) || 1.0;
 
     userNameInput.value = userName;
@@ -412,14 +412,21 @@
     pitchRange.addEventListener('input', () => pitchVal.textContent = pitchRange.value);
     rateRange.addEventListener('input', () => rateVal.textContent = rateRange.value);
 
-    // Load Suara Custom sesuai Bahasa AI
+    // Load Suara Custom (prioritaskan suara network/online yang lebih natural)
     let availableVoices = [];
     function populateVoices() {
       availableVoices = window.speechSynthesis.getVoices();
       const targetLang = langSelect.value.slice(0, 2);
-      voiceSelect.innerHTML = '<option value="">Suara Bawaan Sistem</option>';
+      voiceSelect.innerHTML = '<option value="">Otomatis (Paling Natural)</option>';
+
       availableVoices
-        .sort((a, b) => (b.lang.startsWith(targetLang) ? 1 : 0) - (a.lang.startsWith(targetLang) ? 1 : 0))
+        .sort((a, b) => {
+          const aLang = a.lang.startsWith(targetLang) ? 2 : 0;
+          const bLang = b.lang.startsWith(targetLang) ? 2 : 0;
+          const aNet = /network|google|online|natural/i.test(a.name) ? 1 : 0;
+          const bNet = /network|google|online|natural/i.test(b.name) ? 1 : 0;
+          return (bLang + bNet) - (aLang + aNet);
+        })
         .forEach(v => {
           const opt = document.createElement('option');
           opt.value = v.name;
@@ -443,23 +450,40 @@
         availableVoices = synth.getVoices();
       }
 
-      const utter = new SpeechSynthesisUtterance(text);
+      const targetLang = (langSelect.value || savedLang).slice(0, 2);
       const chosenName = voiceSelect.value || savedVoiceName;
-      const selectedVoice = availableVoices.find(v => v.name === chosenName);
+      let selectedVoice = availableVoices.find(v => v.name === chosenName);
 
-      if (selectedVoice) {
-        utter.voice = selectedVoice;
-        // Jangan set utter.lang saat voice sudah dipilih agar Chrome Android tidak mengabaikan suara custom
-      } else {
-        utter.lang = langSelect.value || savedLang;
+      // Jika disetel Otomatis, cari suara network/Google yang paling natural sesuai bahasa
+      if (!selectedVoice) {
+        selectedVoice =
+          availableVoices.find(v => v.lang.startsWith(targetLang) && /network|google|natural/i.test(v.name)) ||
+          availableVoices.find(v => v.lang.startsWith(targetLang));
       }
 
-      utter.pitch = parseFloat(pitchRange.value) || savedPitch;
-      utter.rate = parseFloat(rateRange.value) || savedRate;
+      // Pecah teks per kalimat agar ada jeda napas yang natural
+      const chunks = text.match(/[^.!?;\n]+[.!?;]?/g) || [text];
+      const pitchValNum = parseFloat(pitchRange.value) || 1.05;
+      const rateValNum = parseFloat(rateRange.value) || 1.0;
 
-      setTimeout(() => {
-        synth.speak(utter);
-      }, 50);
+      chunks.forEach((chunk, index) => {
+        const cleanChunk = chunk.trim();
+        if (!cleanChunk) return;
+
+        const utter = new SpeechSynthesisUtterance(cleanChunk);
+        if (selectedVoice) {
+          utter.voice = selectedVoice;
+          // Jangan set utter.lang saat voice sudah dipilih agar Chrome Android tidak mengabaikan suara custom
+        } else {
+          utter.lang = langSelect.value || savedLang;
+        }
+        utter.pitch = pitchValNum;
+        utter.rate = rateValNum;
+
+        setTimeout(() => {
+          synth.speak(utter);
+        }, index === 0 ? 40 : 0);
+      });
     }
 
     testVoiceBtn.addEventListener('click', () => {
