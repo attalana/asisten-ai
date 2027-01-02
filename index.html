@@ -1,373 +1,1832 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Asisten Valerie</title>
-  <meta name="theme-color" content="#0f172a" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="icon.png" />
-  <link rel="apple-touch-icon" href="icon.png" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asisten Pribadi</title>
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
       background: #0f172a;
       background-size: cover;
       background-position: center;
-      color: #f8fafc;
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      position: relative;
+      background-repeat: no-repeat;
+      color: #f8fafc; margin: 0; padding: 0;
+      display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
     }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.78);
-      z-index: 0;
-      pointer-events: none;
+
+    /* Header Atas */
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; background: rgba(30, 41, 59, 0.92); border-bottom: 1px solid #334155;
+      flex-shrink: 0;
     }
-    header, #chat, form, #modalPengaturan { position: relative; z-index: 1; }
-    header {
-      padding: 14px 16px;
-      background: rgba(30, 41, 59, 0.9);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #334155;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    .header h1 { font-size: 1.1rem; margin: 0; }
+    .status { font-size: 0.75rem; color: #94a3b8; margin-top: 2px; }
+    .icon-btn {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      border-radius: 8px; padding: 7px 10px; font-size: 0.8rem; cursor: pointer;
     }
-    header h1 { font-size: 1.05rem; font-weight: 600; }
-    header span { font-size: 0.75rem; color: #94a3b8; }
-    .btn-settings {
-      background: transparent;
-      color: #e2e8f0;
-      border: 1px solid #475569;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      cursor: pointer;
+
+    /* Area Utama (Ganti-ganti Tab) */
+    .main-area {
+      flex: 1; overflow-y: auto; padding: 12px 14px 90px;
+      display: flex; flex-direction: column; width: 100%; max-width: 500px; margin: 0 auto;
     }
-    #chat {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+    .hidden { display: none !important; }
+
+    /* Chat Bubbles */
+    .chat-container { display: flex; flex-direction: column; gap: 10px; }
     .msg {
-      max-width: 82%;
-      padding: 10px 14px;
-      border-radius: 14px;
-      line-height: 1.45;
-      font-size: 0.95rem;
-      word-wrap: break-word;
+      max-width: 82%; padding: 10px 14px; border-radius: 14px;
+      font-size: 0.9rem; line-height: 1.45; word-wrap: break-word;
     }
-    .user {
-      align-self: flex-end;
-      background: rgba(37, 99, 235, 0.92);
-      color: #fff;
+    .msg.user {
+      align-self: flex-end; background: #2563eb; color: #fff;
       border-bottom-right-radius: 4px;
     }
-    .bot {
-      align-self: flex-start;
-      background: rgba(30, 41, 59, 0.92);
-      border: 1px solid #334155;
-      border-bottom-left-radius: 4px;
+    .msg.ai {
+      align-self: flex-start; background: rgba(30, 41, 59, 0.92); color: #f8fafc;
+      border-bottom-left-radius: 4px; border: 1px solid #334155;
     }
-    .meta {
-      display: block;
-      font-size: 0.7rem;
-      color: #cbd5e1;
-      opacity: 0.75;
-      margin-top: 4px;
-      text-align: right;
-    }
-    .bot .meta { text-align: left; }
-    form {
-      display: flex;
-      gap: 8px;
-      padding: 12px;
-      background: rgba(30, 41, 59, 0.95);
-      border-top: 1px solid #334155;
-    }
-    input[type="text"], input[type="url"] {
-      flex: 1;
-      padding: 12px 14px;
-      border-radius: 999px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #f8fafc;
-      outline: none;
-      font-size: 0.95rem;
-    }
-    .btn-send {
-      padding: 0 20px;
-      border: none;
-      border-radius: 999px;
-      background: #2563eb;
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-send:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg .meta { font-size: 0.68rem; color: rgba(255,255,255,0.6); margin-top: 4px; text-align: right; }
+    .msg.ai .meta { text-align: left; color: #94a3b8; }
 
-    /* Modal Pengaturan */
-    #modalPengaturan {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      z-index: 10;
+    /* Panel Input Ketik */
+    .type-bar {
+      display: flex; gap: 6px; padding: 8px 12px; background: rgba(15, 23, 42, 0.9);
+      border-top: 1px solid #1e293b; flex-shrink: 0; max-width: 500px; width: 100%; margin: 0 auto;
       align-items: center;
-      justify-content: center;
-      padding: 16px;
     }
-    #modalPengaturan.open { display: flex; }
-    .modal-box {
-      width: 100%;
-      max-width: 360px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+    .type-bar input[type="text"] {
+      flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 20px; padding: 9px 14px; font-size: 0.88rem; outline: none;
     }
-    .modal-box h2 { font-size: 1rem; margin-bottom: 4px; }
-    .modal-box label { font-size: 0.8rem; color: #cbd5e1; display: block; margin-bottom: 4px; }
-    .modal-actions { display: flex; gap: 8px; margin-top: 6px; }
-    .btn-save, .btn-danger, .btn-close {
-      flex: 1;
-      padding: 10px;
-      border: none;
-      border-radius: 10px;
-      font-weight: 600;
-      cursor: pointer;
+    .attach-btn {
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 50%;
+      width: 38px; height: 38px; cursor: pointer; font-size: 1.05rem;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .btn-save { background: #2563eb; color: #fff; }
-    .btn-danger { background: #dc2626; color: #fff; }
-    .btn-close { background: #334155; color: #f8fafc; }
+    .send-btn {
+      background: #10b981; color: white; border: none; border-radius: 50%;
+      width: 38px; height: 38px; cursor: pointer; font-size: 0.95rem; flex-shrink: 0;
+    }
+
+    /* Card Box untuk Catatan & Pengaturan */
+    .box {
+      background: rgba(30, 41, 59, 0.94); border-radius: 12px; padding: 14px;
+      margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .box h3 { margin: 0; font-size: 0.92rem; color: #38bdf8; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input, .row select {
+      flex: 1; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 8px; padding: 8px 10px; font-size: 0.85rem;
+    }
+    .slider-label { font-size: 0.78rem; color: #cbd5e1; width: 78px; }
+    input[type="range"] { flex: 1; accent-color: #3b82f6; }
+    .btn-save {
+      background: #10b981; color: white; border: none; border-radius: 8px;
+      padding: 8px 12px; font-size: 0.85rem; font-weight: bold; cursor: pointer;
+    }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid #334155; font-size: 0.85rem; gap: 6px;
+    }
+    li:last-child { border-bottom: none; }
+    .open-btn {
+      background: #3b82f6; color: white; border: none; border-radius: 6px;
+      padding: 4px 8px; font-size: 0.72rem; cursor: pointer;
+    }
+    .del-btn {
+      background: #ef4444; color: white; border: none; border-radius: 6px;
+      padding: 4px 8px; font-size: 0.72rem; cursor: pointer; flex-shrink: 0;
+    }
+    .file-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .reminder-time { font-size: 0.72rem; color: #94a3b8; display: block; margin-top: 2px; }
+
+    /* Bottom Navigation Bar (3 Tombol) */
+    .bottom-bar {
+      display: flex; justify-content: space-around; align-items: center;
+      background: rgba(30, 41, 59, 0.95); border-top: 1px solid #334155;
+      padding: 8px 10px calc(28px + env(safe-area-inset-bottom));
+      flex-shrink: 0; position: relative;
+    }
+    .nav-btn {
+      background: none; border: none; color: #94a3b8; font-size: 0.75rem;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; padding: 4px 14px;
+    }
+    .nav-btn.active { color: #38bdf8; font-weight: bold; }
+    .nav-btn .ico { font-size: 1.25rem; }
+
+    /* Tombol Voice Tengah */
+    .voice-wrapper {
+      display: flex; flex-direction: column; align-items: center; margin-top: -28px;
+    }
+    .mic-btn {
+      width: 66px; height: 66px; border-radius: 50%; border: 3px solid #0f172a;
+      background: #3b82f6; color: white; font-size: 1.6rem; cursor: pointer;
+      box-shadow: 0 4px 18px rgba(59, 130, 246, 0.55); transition: 0.2s;
+    }
+    .mic-btn.listening { background: #ef4444; box-shadow: 0 4px 20px rgba(239, 68, 68, 0.75); }
+    .mic-btn.wake { background: #8b5cf6; box-shadow: 0 4px 20px rgba(139, 92, 246, 0.75); }
+    .wake-toggle {
+      margin-top: 4px; font-size: 0.68rem; background: #0f172a; color: #cbd5e1;
+      border: 1px solid #334155; border-radius: 10px; padding: 2px 8px; cursor: pointer;
+    }
+    .wake-toggle.on { background: #8b5cf6; color: white; border-color: #a78bfa; }
+
+    /* === TEMA LIQUID GLASS === */
+    body.theme-glass {
+      background: radial-gradient(circle at 20% 20%, #3b82f6 0%, #1e1b4b 45%, #0f172a 100%);
+      background-attachment: fixed;
+    }
+
+    body.theme-glass .header,
+    body.theme-glass .bottom-bar,
+    body.theme-glass .box,
+    body.theme-glass .msg.ai,
+    body.theme-glass .type-bar {
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    body.theme-glass .header { border-top: none; border-left: none; border-right: none; }
+    body.theme-glass .bottom-bar { border-bottom: none; border-left: none; border-right: none; }
+
+    body.theme-glass .msg.user {
+      background: rgba(59, 130, 246, 0.48);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    body.theme-glass .type-bar input[type="text"],
+    body.theme-glass .attach-btn,
+    body.theme-glass .icon-btn,
+    body.theme-glass .row input,
+    body.theme-glass .row select {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+    }
+
+    body.theme-glass .mic-btn {
+      background: rgba(59, 130, 246, 0.5);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 6px 24px rgba(59, 130, 246, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    }
+    body.theme-glass .mic-btn.wake {
+      background: rgba(139, 92, 246, 0.55);
+      box-shadow: 0 6px 24px rgba(139, 92, 246, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    }
+    body.theme-glass .mic-btn.listening {
+      background: rgba(239, 68, 68, 0.6);
+    }
+    body.theme-glass .wake-toggle {
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: #fff;
+    }
   </style>
 </head>
 <body>
-  <header>
+
+  <!-- Header -->
+  <div class="header">
     <div>
-      <h1 id="headerTitle">Asisten Valerie</h1>
-      <span>Siap diajak ngobrol • DuckDuckGo &amp; Wikipedia</span>
+      <h1 id="titleText">Asisten Jarvis</h1>
+      <div class="status" id="status">Siap diajak ngobrol</div>
     </div>
-    <button class="btn-settings" id="openSettings">Pengaturan</button>
-  </header>
+    <button class="icon-btn" id="openSettingsBtn">⚙️ Pengaturan</button>
+  </div>
 
-  <main id="chat"></main>
+  <!-- Area Konten Utama -->
+  <div class="main-area">
 
-  <form id="form">
-    <input id="input" type="text" placeholder="Ketik pesan atau pertanyaan..." autocomplete="off" required />
-    <button class="btn-send" id="sendBtn" type="submit">Kirim</button>
-  </form>
+    <!-- TAB 1 (KIRI): Riwayat Obrolan -->
+    <div id="tabChat" class="chat-container"></div>
 
-  <!-- Modal Pengaturan -->
-  <div id="modalPengaturan">
-    <div class="modal-box">
-      <h2>Pengaturan Asisten</h2>
-      <div>
-        <label for="setNamaUser">Panggilan untukmu</label>
-        <input id="setNamaUser" type="text" placeholder="Contoh: Master" />
+    <!-- TAB 2 (KANAN): Pengingat, Catatan, File Tersimpan & Memori -->
+    <div id="tabNotes" class="hidden">
+      <div class="box">
+        <h3>Daftar Pengingat <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(bilang "ingetin...")</span></h3>
+        <ul id="reminderList"></ul>
       </div>
-      <div>
-        <label for="setNamaBot">Nama asisten</label>
-        <input id="setNamaBot" type="text" placeholder="Contoh: Valerie" />
+      <div class="box">
+        <h3>Daftar Catatan / Tugas</h3>
+        <ul id="todoList"></ul>
       </div>
-      <div>
-        <label for="setBgUrl">URL Gambar Background (opsional)</label>
-        <input id="setBgUrl" type="url" placeholder="https://..." />
+      <div class="box">
+        <h3>File Tersimpan <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(upload lewat 📎 di chat)</span></h3>
+        <ul id="savedFilesList"></ul>
       </div>
-      <div class="modal-actions">
-        <button class="btn-save" id="saveSettings" type="button">Simpan</button>
-        <button class="btn-close" id="closeSettings" type="button">Tutup</button>
+      <div class="box">
+        <h3>Memori Belajar AI <span style="font-size:0.72rem; color:#94a3b8; font-weight:normal;">(bilang "Catat memory...")</span></h3>
+        <ul id="NoteThisMemory"></ul>
       </div>
-      <button class="btn-danger" id="clearChat" type="button">Hapus Riwayat Chat</button>
     </div>
+
+    <!-- TAB PENGATURAN -->
+    <div id="tabSettings" class="hidden">
+      <div class="box">
+        <h3>Nama & Bahasa AI</h3>
+        <div class="row">
+          <input type="text" id="userNameInput" placeholder="Nama kamu (misal: Bos)">
+          <input type="text" id="aiNameInput" placeholder="Nama AI (misal: Jarvis)">
+        </div>
+        <div class="row">
+          <span class="slider-label">Bahasa AI:</span>
+          <select id="langSelect">
+            <option value="id-ID">Bahasa Indonesia</option>
+            <option value="en-US">English</option>
+            <option value="ja-JP">日本語 (Jepang)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Customisasi Suara AI</h3>
+        <div class="row">
+          <select id="voiceSelect"><option value="">Otomatis (Paling Natural)</option></select>
+        </div>
+        <div class="row">
+          <span class="slider-label">Nada: <span id="pitchVal">1.05</span></span>
+          <input type="range" id="pitchRange" min="0.5" max="1.8" step="0.05" value="1.05">
+        </div>
+        <div class="row">
+          <span class="slider-label">Cepat: <span id="rateVal">1.0</span></span>
+          <input type="range" id="rateRange" min="0.7" max="1.6" step="0.05" value="1.0">
+        </div>
+        <div class="row">
+          <button class="btn-save" id="testVoiceBtn" style="background:#3b82f6; flex:1;">Tes Suara</button>
+          <button class="btn-save" id="saveSettingsBtn" style="flex:1;">Simpan</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Tema, Background & File Suara</h3>
+        <div class="row">
+          <span class="slider-label">Tema UI:</span>
+          <select id="themeSelect">
+            <option value="default">Default (Gelap)</option>
+            <option value="glass">Liquid Glass</option>
+          </select>
+        </div>
+        <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:4px;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">Foto Background:</span>
+          <input type="file" id="bgUpload" accept="image/*" style="width:100%;">
+          <button class="del-btn" id="resetBgBtn" style="margin:4px 0 0 0;">Reset Background</button>
+        </div>
+        <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:6px; width:100%;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">Atur Posisi & Zoom Background:</span>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Kiri/Kanan</span>
+            <input type="range" id="bgPosX" min="0" max="100" value="50">
+          </div>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Atas/Bawah</span>
+            <input type="range" id="bgPosY" min="0" max="100" value="50">
+          </div>
+          <div class="row" style="width:100%;">
+            <span class="slider-label">Zoom (%)</span>
+            <input type="range" id="bgZoom" min="50" max="250" value="100">
+          </div>
+        </div>
+        <div class="row" style="flex-direction:column; align-items:flex-start; margin-top:6px;">
+          <span style="font-size:0.78rem; color:#cbd5e1;">File Suara Respon (MP3/WAV):</span>
+          <input type="file" id="audioUpload" accept="audio/*" style="width:100%;">
+          <div style="display:flex; gap:6px; width:100%; margin-top:4px;">
+            <button class="btn-save" id="testCustomAudioBtn" style="background:#3b82f6; flex:1; padding:6px;">Tes File Suara</button>
+            <button class="del-btn" id="resetAudioBtn" style="margin:0; padding:6px 10px;">Hapus</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Notifikasi & Pengingat</h3>
+        <div class="row">
+          <button class="btn-save" id="enableNotifBtn" style="background:#3b82f6; flex:1;">Aktifkan Notifikasi</button>
+          <button class="btn-save" id="testNotifBtn" style="background:#10b981; flex:1;">Tes Notif</button>
+        </div>
+        <div id="notifStatusText" style="font-size:0.75rem; color:#94a3b8;">Status: Belum dicek</div>
+      </div>
+
+      <div class="box">
+        <button class="del-btn" id="clearChatBtn" style="width:100%; padding:10px; margin:0; font-size:0.85rem;">Hapus Semua Riwayat Obrolan</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bar Ketik + Upload File (Hanya muncul di Tab Chat) -->
+  <div class="type-bar" id="typeBar">
+    <input type="file" id="chatFileInput" class="hidden" accept=".txt,.md,.csv,.json,.html,.js,.css,image/*,application/pdf">
+    <button class="attach-btn" id="attachBtn" title="Upload file ke memori">📎</button>
+    <input type="text" id="textInput" placeholder="Ketik pesan atau tekan mic...">
+    <button class="send-btn" id="sendBtn">➤</button>
+  </div>
+
+  <!-- BAR 3 TOMBOL DI BAWAH -->
+  <div class="bottom-bar">
+    <button class="nav-btn active" id="navChatBtn">
+      <span class="ico">💬</span>
+      <span>Riwayat</span>
+    </button>
+
+    <div class="voice-wrapper">
+      <button class="mic-btn" id="micBtn" title="Tap untuk bicara">🎤</button>
+      <button class="wake-toggle" id="wakeToggleBtn">Auto: OFF</button>
+    </div>
+
+    <button class="nav-btn" id="navNotesBtn">
+      <span class="ico">📋</span>
+      <span>Catatan</span>
+    </button>
   </div>
 
   <script>
-    const chat = document.getElementById('chat');
-    const form = document.getElementById('form');
-    const input = document.getElementById('input');
-    const sendBtn = document.getElementById('sendBtn');
-    const headerTitle = document.getElementById('headerTitle');
+    const statusText = document.getElementById('status');
+    const titleText = document.getElementById('titleText');
 
-    const modal = document.getElementById('modalPengaturan');
-    const openSettings = document.getElementById('openSettings');
-    const closeSettings = document.getElementById('closeSettings');
-    const saveSettings = document.getElementById('saveSettings');
-    const clearChat = document.getElementById('clearChat');
+    // State global untuk Speech Recognition & TTS anti feedback loop
+    let recognition = null;
+    let isWakeMode = false;
+    let isRecognizing = false;
+    let isSpeaking = false;
 
-    const setNamaUser = document.getElementById('setNamaUser');
-    const setNamaBot = document.getElementById('setNamaBot');
-    const setBgUrl = document.getElementById('setBgUrl');
+    // Tab Navigasi
+    const tabChat = document.getElementById('tabChat');
+    const tabNotes = document.getElementById('tabNotes');
+    const tabSettings = document.getElementById('tabSettings');
+    const typeBar = document.getElementById('typeBar');
+    const navChatBtn = document.getElementById('navChatBtn');
+    const navNotesBtn = document.getElementById('navNotesBtn');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
 
-    // Pengaturan tersimpan di localStorage
-    let config = JSON.parse(localStorage.getItem('valerie_config') || 'null') || {
-      namaUser: 'Master',
-      namaBot: 'Valerie',
-      bgUrl: ''
-    };
-    let historyChat = JSON.parse(localStorage.getItem('valerie_history') || '[]');
-    let reminders = JSON.parse(localStorage.getItem('valerie_reminders') || '[]');
+    function showTab(tab) {
+      tabChat.classList.add('hidden');
+      tabNotes.classList.add('hidden');
+      tabSettings.classList.add('hidden');
+      typeBar.classList.add('hidden');
+      navChatBtn.classList.remove('active');
+      navNotesBtn.classList.remove('active');
 
-    function applyConfig() {
-      headerTitle.textContent = `Asisten ${config.namaBot}`;
-      document.title = `Asisten ${config.namaBot}`;
-      document.body.style.backgroundImage = config.bgUrl ? `url('${config.bgUrl}')` : '';
+      if (tab === 'chat') {
+        tabChat.classList.remove('hidden');
+        typeBar.classList.remove('hidden');
+        navChatBtn.classList.add('active');
+      } else if (tab === 'notes') {
+        tabNotes.classList.remove('hidden');
+        navNotesBtn.classList.add('active');
+        renderReminders();
+      } else if (tab === 'settings') {
+        tabSettings.classList.remove('hidden');
+      }
+    }
+    navChatBtn.addEventListener('click', () => showTab('chat'));
+    navNotesBtn.addEventListener('click', () => showTab('notes'));
+    openSettingsBtn.addEventListener('click', () => showTab('settings'));
+
+    // Pengaturan
+    const userNameInput = document.getElementById('userNameInput');
+    const aiNameInput = document.getElementById('aiNameInput');
+    const langSelect = document.getElementById('langSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const pitchRange = document.getElementById('pitchRange');
+    const rateRange = document.getElementById('rateRange');
+    const pitchVal = document.getElementById('pitchVal');
+    const rateVal = document.getElementById('rateVal');
+    const testVoiceBtn = document.getElementById('testVoiceBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const clearChatBtn = document.getElementById('clearChatBtn');
+
+    let userName = localStorage.getItem('asistenUserName') || 'Bos';
+    let aiName = localStorage.getItem('asistenAiName') || 'Jarvis';
+    let savedLang = localStorage.getItem('asistenLang') || 'id-ID';
+    let savedVoiceName = localStorage.getItem('asistenVoiceName') || '';
+    let savedPitch = parseFloat(localStorage.getItem('asistenPitch')) || 1.05;
+    let savedRate = parseFloat(localStorage.getItem('asistenRate')) || 1.0;
+
+    userNameInput.value = userName;
+    aiNameInput.value = aiName;
+    langSelect.value = savedLang;
+    pitchRange.value = savedPitch;
+    rateRange.value = savedRate;
+    pitchVal.textContent = savedPitch;
+    rateVal.textContent = savedRate;
+    titleText.textContent = `Asisten ${aiName}`;
+
+    pitchRange.addEventListener('input', () => pitchVal.textContent = pitchRange.value);
+    rateRange.addEventListener('input', () => rateVal.textContent = rateRange.value);
+
+    // Load Suara Custom (bahasa terpilih di atas, urut A ke Z)
+    let availableVoices = [];
+    function populateVoices() {
+      availableVoices = window.speechSynthesis.getVoices();
+      const targetLang = langSelect.value.slice(0, 2);
+      voiceSelect.innerHTML = '<option value="">Otomatis (Paling Natural)</option>';
+
+      availableVoices
+        .sort((a, b) => {
+          const aMatch = a.lang.startsWith(targetLang) ? 0 : 1;
+          const bMatch = b.lang.startsWith(targetLang) ? 0 : 1;
+          if (aMatch !== bMatch) return aMatch - bMatch;
+          return a.name.localeCompare(b.name);
+        })
+        .forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.name === savedVoiceName) opt.selected = true;
+          voiceSelect.appendChild(opt);
+        });
+    }
+    populateVoices();
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = populateVoices;
+    }
+    langSelect.addEventListener('change', populateVoices);
+
+    function speakTextOnly(text) {
+      if (!('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      const voices = synth.getVoices();
+      const chosenName = voiceSelect.value || savedVoiceName;
+      let selectedVoice = voices.find(v => v.name === chosenName || v.voiceURI === chosenName);
+
+      if (!selectedVoice) {
+        const targetLang = (langSelect.value || savedLang).slice(0, 2);
+        selectedVoice =
+          voices.find(v => v.lang.startsWith(targetLang) && /network|google|natural/i.test(v.name)) ||
+          voices.find(v => v.lang.startsWith(targetLang));
+      }
+
+      const utter = new SpeechSynthesisUtterance(text);
+      if (selectedVoice) {
+        utter.voice = selectedVoice;
+        utter.lang = selectedVoice.lang;
+      } else {
+        utter.lang = langSelect.value || savedLang;
+      }
+
+      utter.pitch = parseFloat(pitchRange.value) || 1.05;
+      utter.rate = parseFloat(rateRange.value) || 1.0;
+
+      // Matikan mic sementara saat AI mulai bicara agar tidak mendengar suaranya sendiri
+      utter.onstart = () => {
+        isSpeaking = true;
+        if (recognition && isRecognizing) {
+          try { recognition.stop(); } catch (e) {}
+        }
+      };
+
+      // Nyalakan mic lagi setelah AI selesai bicara (+ jeda 500ms biar tidak kena gema)
+      utter.onend = () => {
+        setTimeout(() => {
+          isSpeaking = false;
+          if (isWakeMode && recognition && !isRecognizing) {
+            try { recognition.start(); } catch (e) {}
+          }
+        }, 500);
+      };
+
+      utter.onerror = () => {
+        isSpeaking = false;
+      };
+
+      setTimeout(() => {
+        synth.speak(utter);
+      }, 150);
     }
 
-    function getJam() {
-      return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    }
+    testVoiceBtn.addEventListener('click', () => {
+      const lang = langSelect.value;
+      if (lang === 'en-US') speakTextOnly(`Hello ${userNameInput.value || userName}, this is my custom voice.`);
+      else if (lang === 'ja-JP') speakTextOnly(`こんにちは ${userNameInput.value || userName}、これが私の声です。`);
+      else speakTextOnly(`Halo ${userNameInput.value || userName}, begini suara ${aiNameInput.value || aiName} sekarang.`);
+    });
 
-    function renderPesan(teks, pengirim, metaText) {
-      const div = document.createElement('div');
-      div.className = `msg ${pengirim}`;
-      div.textContent = teks;
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = metaText;
-      div.appendChild(meta);
-      chat.appendChild(div);
-      chat.scrollTop = chat.scrollHeight;
-      return div;
-    }
-
-    function tambahPesan(teks, pengirim, sumber = '') {
-      const jam = getJam();
-      const nama = pengirim === 'user' ? config.namaUser : config.namaBot;
-      const metaText = sumber ? `${nama} • ${jam} • ${sumber}` : `${nama} • ${jam}`;
-      renderPesan(teks, pengirim, metaText);
-      historyChat.push({ teks, pengirim, metaText });
-      if (historyChat.length > 100) historyChat.shift();
-      localStorage.setItem('valerie_history', JSON.stringify(historyChat));
-    }
-
-    function muatRiwayat() {
-      chat.innerHTML = '';
-      if (historyChat.length === 0) {
-        renderPesan(
-          `Halo ${config.namaUser}! Aku sekarang terhubung ke DuckDuckGo dan Wikipedia. Kamu juga bisa suruh aku nyatet pengingat (contoh: "ingetin besok bawa buku").`,
-          'bot',
-          `${config.namaBot} • ${getJam()}`
-        );
+    // Riwayat Chat
+    let chatHistory = JSON.parse(localStorage.getItem('asistenChatHistory')) || [];
+    function renderChat() {
+      tabChat.innerHTML = '';
+      if (chatHistory.length === 0) {
+        tabChat.innerHTML = `<div class="msg ai">Halo ${userName}! Tap tombol mic, ketik pesan, atau upload file lewat 📎.<div class="meta">${aiName}</div></div>`;
         return;
       }
-      historyChat.forEach(item => renderPesan(item.teks, item.pengirim, item.metaText));
+      chatHistory.forEach(item => {
+        const div = document.createElement('div');
+        div.className = `msg ${item.role}`;
+        div.innerHTML = `${item.msg}<div class="meta">${item.role === 'user' ? userName : aiName} • ${item.time}</div>`;
+        tabChat.appendChild(div);
+      });
+      tabChat.parentElement.scrollTop = tabChat.parentElement.scrollHeight;
+    }
+    function addMessage(role, msg) {
+      const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      chatHistory.push({ role, msg, time });
+      if (chatHistory.length > 100) chatHistory.shift();
+      localStorage.setItem('asistenChatHistory', JSON.stringify(chatHistory));
+      renderChat();
+    }
+    function reply(text) {
+      addMessage('ai', text);
+      if (customAudioData) {
+        playCustomAudio();
+      } else {
+        speakTextOnly(text);
+      }
+    }
+    renderChat();
+
+    clearChatBtn.addEventListener('click', () => {
+      chatHistory = [];
+      localStorage.removeItem('asistenChatHistory');
+      renderChat();
+      showTab('chat');
+    });
+
+    // --- Fitur Notifikasi & Pengingat ---
+    const enableNotifBtn = document.getElementById('enableNotifBtn');
+    const testNotifBtn = document.getElementById('testNotifBtn');
+    const notifStatusText = document.getElementById('notifStatusText');
+    const reminderListEl = document.getElementById('reminderList');
+
+    function updateNotifStatus() {
+      if (!('Notification' in window)) {
+        notifStatusText.textContent = 'Status: Browser tidak mendukung notifikasi.';
+        return;
+      }
+      notifStatusText.textContent = `Status: ${Notification.permission === 'granted' ? 'Aktif ✅' : Notification.permission === 'denied' ? 'Diblokir ❌' : 'Belum diizinkan'}`;
+    }
+    updateNotifStatus();
+
+    function sendNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body });
+      }
+      reply(`⏰ Pengingat: ${body}`);
     }
 
-    // Simpan pengingat sederhana
-    function cekPerintahPengingat(teks) {
-      const lower = teks.toLowerCase();
-      if (lower.startsWith('ingetin ') || lower.startsWith('ingatkan ')) {
-        const isi = teks.replace(/^(ingetin|ingatkan)\s+/i, '').trim();
-        reminders.push({ isi, dibuat: new Date().toLocaleString('id-ID') });
-        localStorage.setItem('valerie_reminders', JSON.stringify(reminders));
-        return `Siap! Aku sudah catat pengingat: "${isi}". Ketik "daftar pengingat" kapan saja buat melihatnya.`;
+    enableNotifBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        alert('Browser kamu tidak mendukung notifikasi.');
+        return;
       }
-      if (lower === 'daftar pengingat' || lower === 'lihat pengingat') {
-        if (reminders.length === 0) return 'Belum ada pengingat yang tersimpan.';
-        return 'Daftar pengingatmu:\n' + reminders.map((r, i) => `${i + 1}. ${r.isi}`).join('\n');
+      await Notification.requestPermission();
+      updateNotifStatus();
+    });
+
+    testNotifBtn.addEventListener('click', () => {
+      sendNotification(`Pengingat dari ${aiName}`, 'Notifikasi berhasil terhubung!');
+    });
+
+    // Daftar pengingat tersimpan (di-check tiap 1 detik)
+    let reminders = JSON.parse(localStorage.getItem('asistenReminders')) || [];
+    function saveReminders() {
+      localStorage.setItem('asistenReminders', JSON.stringify(reminders));
+      renderReminders();
+    }
+    window.deleteReminder = (idx) => {
+      reminders.splice(idx, 1);
+      saveReminders();
+    };
+    function renderReminders() {
+      if (!reminderListEl) return;
+      if (reminders.length === 0) {
+        reminderListEl.innerHTML = '<li style="color:#64748b; border:none;">Belum ada pengingat aktif.</li>';
+        return;
       }
-      if (lower === 'hapus pengingat') {
-        reminders = [];
-        localStorage.setItem('valerie_reminders', '[]');
-        return 'Semua pengingat sudah aku hapus.';
+      const sorted = reminders
+        .map((r, i) => ({ ...r, origIdx: i }))
+        .sort((a, b) => a.time - b.time);
+
+      reminderListEl.innerHTML = sorted.map((r, idx) => {
+        const waktuStr = new Date(r.time).toLocaleString('id-ID', {
+          day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        return `
+          <li>
+            <div>
+              <span>${idx + 1}. ${r.text}</span>
+              <span class="reminder-time">⏰ ${waktuStr}</span>
+            </div>
+            <button class="del-btn" onclick="deleteReminder(${r.origIdx})">Hapus</button>
+          </li>
+        `;
+      }).join('');
+    }
+    renderReminders();
+
+    setInterval(() => {
+      const now = Date.now();
+      const due = reminders.filter(r => r.time <= now);
+      if (due.length > 0) {
+        reminders = reminders.filter(r => r.time > now);
+        saveReminders();
+        due.forEach(r => sendNotification(`Pengingat dari ${aiName}`, r.text));
+      }
+    }, 1000);
+
+    function parseReminder(cmd, requireKeyword = true) {
+      const low = cmd.toLowerCase();
+      if (requireKeyword && !/(ingetin|ingatkan|pengingat|remind)/.test(low)) return null;
+
+      let targetTime = null;
+      let text = cmd.replace(/^(tolong\s+)?(ganti\s+)?(ingetin|ingatkan|pengingat|remind)(\s+gw|\s+gue|\s+aku|\s+saya|\s+me)?\s*/i, '').trim();
+
+      // 1. Cek format: "5 menit lagi", "30 detik lagi", "1 jam lagi"
+      const relMatch = text.match(/(\d+)\s*(detik|menit|jam)\s*lagi/i);
+      if (relMatch) {
+        const val = parseInt(relMatch[1], 10);
+        const unit = relMatch[2].toLowerCase();
+        const ms = unit === 'detik' ? val * 1000 : unit === 'menit' ? val * 60000 : val * 3600000;
+        targetTime = Date.now() + ms;
+        text = text.replace(relMatch[0], '').trim();
+      }
+
+      // 2. Cek format tanggal: "tanggal 28 januari" atau "28 januari" (opsional pakai "jam 08:00")
+      const months = {
+        januari: 0, februari: 1, maret: 2, april: 3, mei: 4, juni: 5,
+        juli: 6, agustus: 7, september: 8, oktober: 9, november: 10, desember: 11
+      };
+      const dateMatch = text.match(/(?:tanggal\s+)?(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)/i);
+      if (!targetTime && dateMatch) {
+        const day = parseInt(dateMatch[1], 10);
+        const month = months[dateMatch[2].toLowerCase()];
+        const now = new Date();
+        let year = now.getFullYear();
+        const d = new Date(year, month, day, 8, 0, 0, 0); // Default jam 08:00 pagi
+
+        // Kalau tanggalnya sudah lewat tahun ini, otomatis setel untuk tahun depan
+        if (d.getTime() <= Date.now()) {
+          d.setFullYear(year + 1);
+        }
+
+        // Cek kalau ada tambahan jam, misal: "ingetin tanggal 28 januari jam 14:30"
+        const timeMatch = text.match(/(?:jam|pukul)\s*(\d{1,2})[:.](\d{2})/i);
+        if (timeMatch) {
+          d.setHours(parseInt(timeMatch[1], 10), parseInt(timeMatch[2], 10), 0, 0);
+          text = text.replace(timeMatch[0], '').trim();
+        }
+
+        targetTime = d.getTime();
+        text = text.replace(dateMatch[0], '').trim();
+      }
+
+      // 3. Cek format jam saja: "jam 14:30" atau "pukul 07.00"
+      const absMatch = text.match(/(?:jam|pukul)\s*(\d{1,2})[:.](\d{2})/i);
+      if (!targetTime && absMatch) {
+        const d = new Date();
+        d.setHours(parseInt(absMatch[1], 10), parseInt(absMatch[2], 10), 0, 0);
+        if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+        targetTime = d.getTime();
+        text = text.replace(absMatch[0], '').trim();
+      }
+
+      if (!targetTime) return null;
+      return { text: text || 'Ada pengingat buat kamu!', time: targetTime };
+    }
+
+    // Catatan, File Tersimpan & Memori
+    const todoListEl = document.getElementById('todoList');
+    const savedFilesListEl = document.getElementById('savedFilesList');
+    const memoryListEl = document.getElementById('NoteThisMemory');
+    let todos = JSON.parse(localStorage.getItem('asistenTodos')) || [];
+    let memories = JSON.parse(localStorage.getItem('asistenMemories')) || [];
+    let savedFiles = JSON.parse(localStorage.getItem('asistenSavedFiles')) || [];
+
+    function saveTodos() { localStorage.setItem('asistenTodos', JSON.stringify(todos)); renderTodos(); }
+    window.deleteTodo = (idx) => { todos.splice(idx, 1); saveTodos(); };
+    function renderTodos() {
+      todoListEl.innerHTML = todos.length === 0
+        ? '<li style="color:#64748b; border:none;">Belum ada catatan.</li>'
+        : todos.map((t, i) => `<li><span>${i + 1}. ${t}</span><button class="del-btn" onclick="deleteTodo(${i})">Hapus</button></li>`).join('');
+    }
+    renderTodos();
+
+    function saveMemories() { localStorage.setItem('asistenMemories', JSON.stringify(memories)); renderMemories(); }
+    window.deleteMemory = (idx) => { memories.splice(idx, 1); saveMemories(); };
+    function renderMemories() {
+      memoryListEl.innerHTML = memories.length === 0
+        ? '<li style="color:#64748b; border:none;">Belum ada yang dipelajari. Bilang "Catat memory..."</li>'
+        : memories.map((m, i) => `<li><span>${m}</span><button class="del-btn" onclick="deleteMemory(${i})">Hapus</button></li>`).join('');
+    }
+    renderMemories();
+
+    // --- Fitur Upload, Simpan, Buka & Cari Isi File ---
+    function saveFilesToStorage() {
+      localStorage.setItem('asistenSavedFiles', JSON.stringify(savedFiles));
+      renderSavedFiles();
+    }
+
+    window.openSavedFile = (idx) => {
+      const f = savedFiles[idx];
+      if (!f) return;
+      const win = window.open('', '_blank');
+      if (!win) {
+        alert('Pop-up diblokir browser. Izinkan pop-up untuk membuka file.');
+        return;
+      }
+      if (f.isText) {
+        const escaped = f.content
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        win.document.write(`<!DOCTYPE html><html><head><title>${f.name}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#0f172a;color:#f8fafc;font-family:monospace;padding:16px;white-space:pre-wrap;line-height:1.5;}</style></head><body><h3>${f.name}</h3><hr style="border-color:#334155">${escaped}</body></html>`);
+      } else if (f.type.startsWith('image/')) {
+        win.document.write(`<!DOCTYPE html><html><head><title>${f.name}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#0f172a;display:flex;flex-direction:column;align-items:center;padding:12px;color:#fff;font-family:sans-serif;}img{max-width:100%;border-radius:8px;}</style></head><body><p>${f.name}</p><img src="${f.dataUrl}"></body></html>`);
+      } else {
+        win.location.href = f.dataUrl;
+      }
+      win.document.close();
+    };
+
+    window.deleteSavedFile = (idx) => {
+      savedFiles.splice(idx, 1);
+      saveFilesToStorage();
+    };
+
+    function renderSavedFiles() {
+      savedFilesListEl.innerHTML = savedFiles.length === 0
+        ? '<li style="color:#64748b; border:none;">Belum ada file tersimpan.</li>'
+        : savedFiles.map((f, i) => `
+          <li>
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${f.isText ? '📄' : '🖼️'} ${f.name}</span>
+            <span class="file-actions">
+              <button class="open-btn" onclick="openSavedFile(${i})">Buka</button>
+              <button class="del-btn" onclick="deleteSavedFile(${i})">Hapus</button>
+            </span>
+          </li>
+        `).join('');
+    }
+    renderSavedFiles();
+
+    const attachBtn = document.getElementById('attachBtn');
+    const chatFileInput = document.getElementById('chatFileInput');
+    attachBtn.addEventListener('click', () => chatFileInput.click());
+
+    chatFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const isText = file.type.startsWith('text/') || /\.(txt|md|csv|json|html|js|css)$/i.test(file.name);
+      const maxSize = 2 * 1024 * 1024;
+      if (file.size > maxSize) {
+        reply(`Ukuran file "${file.name}" terlalu besar (maksimal 2 MB agar bisa disimpan di memori browser).`);
+        chatFileInput.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const entry = {
+            name: file.name,
+            type: file.type || (isText ? 'text/plain' : 'application/octet-stream'),
+            isText,
+            content: isText ? String(reader.result) : '',
+            dataUrl: isText ? '' : String(reader.result),
+            time: new Date().toLocaleDateString('id-ID')
+          };
+          savedFiles.push(entry);
+          saveFilesToStorage();
+
+          addMessage('user', `📎 Mengupload file: ${file.name}`);
+          if (isText) {
+            reply(`File "${file.name}" sudah disimpan ke memori! Kamu bisa buka lewat tab Catatan atau tanya langsung tentang isi file ini.`);
+          } else {
+            reply(`File "${file.name}" sudah disimpan ke memori! Kamu bisa membukanya di tab Catatan atau bilang "buka file ${file.name}".`);
+          }
+        } catch (err) {
+          savedFiles.pop();
+          reply(`Memori browser penuh. Hapus beberapa file lama di tab Catatan terlebih dulu.`);
+        }
+      };
+
+      if (isText) reader.readAsText(file);
+      else reader.readAsDataURL(file);
+      chatFileInput.value = '';
+    });
+
+    function searchInSavedFiles(query) {
+      const textFiles = savedFiles.filter(f => f.isText && f.content);
+      if (textFiles.length === 0) return null;
+
+      const stopWords = ['yang', 'dari', 'atau', 'untuk', 'dengan', 'adalah', 'dalam', 'bisa', 'file', 'isi', 'apa', 'siapa', 'berapa', 'kapan', 'dimana', 'gimana', 'tolong', 'cari', 'tanya', 'dong', 'nih', 'ya'];
+      const keywords = normalizeText(query)
+        .split(/\s+/)
+        .filter(w => w.length >= 3 && !stopWords.includes(w));
+
+      if (keywords.length === 0) return null;
+
+      let bestMatch = null;
+      let bestScore = 0;
+
+      for (const file of textFiles) {
+        const lines = file.content.split(/\r?\n|(?<=[.!?])\s+/).map(l => l.trim()).filter(l => l.length > 0);
+        for (const line of lines) {
+          const lineNorm = normalizeText(line);
+          let score = 0;
+          for (const kw of keywords) {
+            if (lineNorm.includes(kw)) score += 2;
+            else if (hasSimilar(lineNorm, [kw])) score += 1;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            bestMatch = { fileName: file.name, snippet: line };
+          }
+        }
+      }
+
+      if (bestMatch && bestScore >= 2) {
+        const short = bestMatch.snippet.length > 260 ? bestMatch.snippet.slice(0, 260) + '...' : bestMatch.snippet;
+        return `Dari file "${bestMatch.fileName}": ${short}`;
       }
       return null;
     }
 
-    // Cari info: DuckDuckGo dulu -> fallback Wikipedia Indonesia
-    async function cariInfo(pertanyaan) {
-      const query = encodeURIComponent(pertanyaan.trim());
+    // --- Fungsi Deteksi Typo (Levenshtein Distance) ---
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .replace(/[^a-z0-9\s+\-*/]/g, ' ')
+        .replace(/\bbrapa\b/g, 'berapa')
+        .replace(/\bskrang\b|\bskrg\b/g, 'sekarang')
+        .replace(/\bgmn\b|\bgimna\b/g, 'gimana')
+        .replace(/\bthn\b/g, 'tahun')
+        .replace(/\bbln\b/g, 'bulan')
+        .replace(/\btgl\b/g, 'tanggal')
+        .replace(/\bapk\b/g, 'aplikasi')
+        .replace(/\byg\b/g, 'yang')
+        .replace(/\bga\b|\bgak\b|\bgk\b/g, 'tidak')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function hasSimilar(text, keywords) {
+      const words = text.split(/\s+/);
+      return keywords.some(kw => {
+        if (kw.includes(' ')) return text.includes(kw);
+        return words.some(w => {
+          if (w === kw) return true;
+          if (w.length < 4 || kw.length < 4) return false;
+          const maxDist = kw.length <= 5 ? 1 : 2;
+          return levenshtein(w, kw) <= maxDist;
+        });
+      });
+    }
+
+    function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+    function tReply(idText, enText, jaText) {
+      if (savedLang === 'en-US') return enText;
+      if (savedLang === 'ja-JP') return jaText;
+      return idText;
+    }
+
+    // Ambil Cuaca Real-Time (Open-Meteo, Gratis Tanpa API Key)
+    async function getWeather() {
+      const fallbackCoords = { lat: -6.5971, lon: 106.8060, city: 'Bogor' };
+      const fetchWeather = async (lat, lon, cityLabel) => {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=Asia%2FJakarta`);
+        const data = await res.json();
+        const cw = data.current_weather;
+        const temp = cw.temperature;
+        const code = cw.weathercode;
+        let descId = 'cerah', descEn = 'clear', descJp = '晴れ';
+        if (code >= 1 && code <= 3) { descId = 'berawan'; descEn = 'cloudy'; descJp = 'くもり'; }
+        else if (code >= 51 && code <= 67) { descId = 'hujan'; descEn = 'rainy'; descJp = '雨'; }
+        else if (code >= 80) { descId = 'hujan deras'; descEn = 'heavy rain'; descJp = '大雨'; }
+
+        return tReply(
+          `Cuaca di ${cityLabel} sekarang ${descId} dengan suhu sekitar ${temp}°C.`,
+          `The weather in ${cityLabel} is currently ${descEn} with a temperature of ${temp}°C.`,
+          `${cityLabel}の現在の天気は${descJp}、気温は${temp}度です。`
+        );
+      };
 
       try {
-        const ddgUrl = `https://api.duckduckgo.com/?q=${query}&format=json&no_html=1&skip_disambig=1`;
-        const ddgRes = await fetch(ddgUrl);
-        if (ddgRes.ok) {
-          const ddgData = await ddgRes.json();
-          if (ddgData.AbstractText) return { teks: ddgData.AbstractText, sumber: 'DuckDuckGo' };
-          if (ddgData.Answer) return { teks: ddgData.Answer, sumber: 'DuckDuckGo' };
+        statusText.textContent = 'Mengecek cuaca...';
+        const pos = await new Promise((resolve, reject) => {
+          if (!navigator.geolocation) return reject();
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+        });
+        return await fetchWeather(pos.coords.latitude, pos.coords.longitude, 'lokasimu');
+      } catch (e) {
+        try {
+          return await fetchWeather(fallbackCoords.lat, fallbackCoords.lon, fallbackCoords.city);
+        } catch (err) {
+          return tReply(
+            'Maaf, gagal mengambil data cuaca sekarang.',
+            'Sorry, I could not fetch the weather right now.',
+            'すみません、今は天気を取得できませんでした。'
+          );
         }
-      } catch (err) {
-        console.log('DuckDuckGo gagal:', err);
+      } finally {
+        statusText.textContent = isWakeMode ? `Auto aktif! Silakan bicara...` : 'Siap diajak ngobrol';
       }
+    }
+
+    // Pencarian Otomatis DuckDuckGo Instant Answer API (Gratis & Tanpa API Key)
+    async function searchDuckDuckGo(query) {
+      const cleanQuery = query
+        .replace(/^(apa itu|siapa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan tentang|cari tahu|carikan)\s+/gi, '')
+        .replace(/\?+/g, '')
+        .trim();
+      if (!cleanQuery) return null;
 
       try {
-        const wikiUrl = `https://id.wikipedia.org/api/rest_v1/page/summary/${query}`;
-        const wikiRes = await fetch(wikiUrl);
-        if (wikiRes.ok) {
-          const wikiData = await wikiRes.json();
-          if (wikiData.extract) return { teks: wikiData.extract, sumber: 'Wikipedia' };
+        statusText.textContent = 'Mencari di DuckDuckGo...';
+        const res = await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQuery)}&format=json&no_html=1&skip_disambig=1`);
+        if (!res.ok) return null;
+        const data = await res.json();
+
+        if (data.AbstractText) return data.AbstractText;
+        if (data.Answer) return data.Answer;
+        if (data.RelatedTopics && data.RelatedTopics.length > 0 && data.RelatedTopics[0].Text) {
+          return data.RelatedTopics[0].Text;
         }
-      } catch (err) {
-        console.log('Wikipedia gagal:', err);
+        return null;
+      } catch (e) {
+        return null;
+      } finally {
+        statusText.textContent = isWakeMode ? `Auto aktif! Silakan bicara...` : 'Siap diajak ngobrol';
+      }
+    }
+
+    // Pencarian Otomatis Wikipedia (Cadangan jika DuckDuckGo kosong)
+    async function searchWikipedia(query) {
+      const cleanQuery = query
+        .replace(/^(apa itu|siapa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan tentang|cari tahu|carikan)\s+/gi, '')
+        .replace(/\?+/g, '')
+        .trim();
+      if (!cleanQuery) return null;
+
+      try {
+        statusText.textContent = 'Mencari info...';
+        const searchRes = await fetch(`https://id.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&utf8=&format=json&origin=*&srlimit=1`);
+        const searchData = await searchRes.json();
+        const firstTitle = searchData?.query?.search?.[0]?.title;
+        if (!firstTitle) return null;
+
+        const sumRes = await fetch(`https://id.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle)}`);
+        const sumData = await sumRes.json();
+        if (!sumData?.extract) return null;
+
+        const sentences = sumData.extract.split('. ').slice(0, 2).join('. ');
+        return sentences.endsWith('.') ? sentences : sentences + '.';
+      } catch (e) {
+        return null;
+      } finally {
+        statusText.textContent = isWakeMode ? `Auto aktif! Silakan bicara...` : 'Siap diajak ngobrol';
+      }
+    }
+
+    // Kalkulator Matematika Sederhana
+    function tryCalculate(text) {
+      let expr = text
+        .replace(/hitung|berapa|hasil dari|hasil/gi, '')
+        .replace(/ditambah|tambah/gi, '+')
+        .replace(/dikurangi|kurang/gi, '-')
+        .replace(/dikali|kali|x/gi, '*')
+        .replace(/dibagi|bagi/gi, '/')
+        .replace(/[^0-9+\-*/().]/g, '');
+
+      if (/[0-9]/.test(expr) && /[+\-*/]/.test(expr)) {
+        try {
+          const result = Function(`"use strict"; return (${expr})`)();
+          if (typeof result === 'number' && isFinite(result)) {
+            const formatted = Number.isInteger(result) ? result : result.toFixed(2);
+            return tReply(
+              `Hasilnya ${formatted}.`,
+              `The answer is ${formatted}.`,
+              `答えは${formatted}です。`
+            );
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    let lastUserSpeech = '';
+    // Konteks obrolan sementara (Short-Term Memory)
+    let chatContext = {
+      topic: null,
+      targetDate: null,
+      label: ''
+    };
+
+    function formatDateIndo(dateObj) {
+      return dateObj.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+
+    function getRelativeDate(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d;
+    }
+
+    // Pencarian pintar di Todos & Memories berdasarkan kata kunci atau tanggal
+    function findScheduleMatches(keywords, dateObj) {
+      const checkMatch = (str) => {
+        const norm = normalizeText(str);
+        if (dateObj) {
+          const dayNum = String(dateObj.getDate());
+          const monthName = dateObj.toLocaleDateString('id-ID', { month: 'long' }).toLowerCase();
+          const weekday = dateObj.toLocaleDateString('id-ID', { weekday: 'long' }).toLowerCase();
+          const hasDay = new RegExp(`\\b${dayNum}\\b`).test(norm);
+          const hasMonth = norm.includes(monthName);
+          const hasWeekday = norm.includes(weekday);
+          if ((hasDay && hasMonth) || (hasDay && !keywords.length) || hasWeekday) return true;
+        }
+        if (keywords.length > 0) {
+          return keywords.some(kw => norm.includes(kw) || (kw.length >= 4 && hasSimilar(norm, [kw])));
+        }
+        return false;
+      };
+
+      const matchedTodos = todos.filter(checkMatch);
+      const matchedMem = memories.filter(m => {
+        if (!keywords.length && !dateObj) return false;
+        return checkMatch(m);
+      });
+      return [...matchedTodos, ...matchedMem];
+    }
+
+    async function processCommand(cmd) {
+      const raw = cmd.toLowerCase().trim();
+      const text = normalizeText(cmd);
+      const words = text.split(/\s+/).filter(Boolean);
+      addMessage('user', cmd);
+
+      // === PERINTAH GANTI (REVISI CATATAN / PENGINGAT / MEMORY) ===
+      if (/^(tolong\s+)?ganti\s+(catatan|tugas)\b/i.test(raw)) {
+        const rest = cmd.replace(/^(tolong\s+)?ganti\s+(catatan|tugas)\s*/i, '').trim();
+        const numMatch = rest.match(/^(?:nomor|no)\s*(\d+)\s*(?:jadi|menjadi)?\s*(.+)$/i);
+        if (numMatch) {
+          const idx = parseInt(numMatch[1], 10) - 1;
+          const isiBaru = numMatch[2].trim();
+          if (idx >= 0 && idx < todos.length && isiBaru) {
+            todos[idx] = isiBaru;
+            saveTodos();
+            reply(`Siap, catatan nomor ${idx + 1} sudah diganti jadi "${isiBaru}".`);
+          } else {
+            reply(`Catatan nomor ${idx + 1} tidak ditemukan.`);
+          }
+          return;
+        }
+        const isiBaru = rest.replace(/^(?:jadi|menjadi)\s*/i, '').trim();
+        if (todos.length > 0 && isiBaru) {
+          todos[todos.length - 1] = isiBaru;
+          saveTodos();
+          reply(`Siap, catatan terakhir diganti jadi "${isiBaru}".`);
+        } else {
+          reply('Belum ada catatan untuk diganti atau isi barunya kosong.');
+        }
+        return;
       }
 
-      return {
-        teks: 'Maaf, aku belum menemukan info tentang itu. Coba pakai kata kunci yang lebih singkat (contoh: "Jepang" atau "Einstein").',
-        sumber: ''
+      if (/^(tolong\s+)?ganti\s+(pengingat|ingetin|reminder)\b/i.test(raw)) {
+        const rest = cmd.replace(/^(tolong\s+)?ganti\s+(pengingat|ingetin|reminder)\s*(?:jadi|menjadi)?\s*/i, '').trim();
+        if (reminders.length === 0) {
+          reply('Belum ada pengingat yang bisa diganti.');
+          return;
+        }
+        const parsed = parseReminder(rest, false);
+        if (parsed) {
+          reminders[reminders.length - 1] = parsed;
+          saveReminders();
+          const waktuStr = new Date(parsed.time).toLocaleString('id-ID', {
+            day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          });
+          reply(`Siap, pengingat terakhir diganti jadi "${parsed.text}" pada ${waktuStr}.`);
+        } else if (rest) {
+          reminders[reminders.length - 1].text = rest;
+          saveReminders();
+          reply(`Siap, isi pengingat terakhir diganti jadi "${rest}".`);
+        } else {
+          reply('Sebutkan isi atau waktu baru untuk mengganti pengingatnya ya.');
+        }
+        return;
+      }
+
+      if (/^(tolong\s+)?ganti\s+(memory|memori)\b/i.test(raw)) {
+        const isiBaru = cmd.replace(/^(tolong\s+)?ganti\s+(memory|memori)\s*(?:jadi|menjadi)?\s*/i, '').trim();
+        if (memories.length > 0 && isiBaru) {
+          memories[memories.length - 1] = isiBaru;
+          saveMemories();
+          reply(`Siap, memory terakhir diganti jadi "${isiBaru}".`);
+        } else {
+          reply('Belum ada memory untuk diganti atau isi barunya kosong.');
+        }
+        return;
+      }
+
+      // === DAFTAR & HAPUS PENGINGAT VIA SUARA/KETIK ===
+      if (text.includes('hapus semua pengingat') || text.includes('kosongkan pengingat')) {
+        reminders = [];
+        saveReminders();
+        reply('Semua pengingat sudah dihapus.');
+        return;
+      }
+      if (text.startsWith('hapus pengingat ')) {
+        const target = text.replace(/^hapus pengingat\s+/, '').trim();
+        const num = parseInt(target, 10);
+        if (!isNaN(num) && num >= 1 && num <= reminders.length) {
+          const removed = reminders.splice(num - 1, 1)[0];
+          saveReminders();
+          reply(`Pengingat nomor ${num} ("${removed.text}") sudah dihapus.`);
+          return;
+        }
+        const idx = reminders.findIndex(r => normalizeText(r.text).includes(target));
+        if (idx !== -1) {
+          const removed = reminders.splice(idx, 1)[0];
+          saveReminders();
+          reply(`Pengingat "${removed.text}" sudah dihapus.`);
+        } else {
+          reply(`Pengingat "${target}" tidak ditemukan.`);
+        }
+        return;
+      }
+      if (text.includes('daftar pengingat') || text.includes('lihat pengingat') || text.includes('semua pengingat') || text.includes('apa aja pengingat')) {
+        if (reminders.length === 0) {
+          reply('Belum ada pengingat aktif saat ini.');
+        } else {
+          const listStr = reminders.map((r, i) => {
+            const w = new Date(r.time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            return `${i + 1}. ${r.text} (${w})`;
+          }).join('; ');
+          reply(`Daftar pengingatmu (${reminders.length} item): ${listStr}.`);
+        }
+        return;
+      }
+
+      // Cek perintah pengingat / notifikasi baru
+      const newReminder = parseReminder(cmd);
+      if (newReminder) {
+        if ('Notification' in window && Notification.permission === 'default') {
+          await Notification.requestPermission();
+          updateNotifStatus();
+        }
+        reminders.push(newReminder);
+        saveReminders();
+        const waktuStr = new Date(newReminder.time).toLocaleString('id-ID', {
+          day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+        reply(`Siap! Aku akan ingetin "${newReminder.text}" pada ${waktuStr}.`);
+        return;
+      }
+
+      // 0. Perintah Buka / Lihat Daftar File Tersimpan
+      if (raw.includes('buka file')) {
+        const target = raw.replace(/buka file/gi, '').trim();
+        const idx = savedFiles.findIndex(f => f.name.toLowerCase().includes(target));
+        if (idx !== -1) {
+          reply(`Membuka file "${savedFiles[idx].name}".`);
+          window.openSavedFile(idx);
+        } else {
+          reply(`File "${target}" tidak ditemukan. Cek daftar file di tab Catatan.`);
+        }
+        return;
+      }
+      if (raw.includes('daftar file') || raw.includes('file apa saja') || raw.includes('file tersimpan')) {
+        reply(savedFiles.length === 0
+          ? 'Belum ada file yang tersimpan. Tap tombol 📎 untuk upload file.'
+          : `File yang tersimpan: ${savedFiles.map(f => f.name).join(', ')}.`);
+        return;
+      }
+
+      // 1. Hapus / Kelola Catatan via Suara & Ketik
+      if (text.includes('hapus semua catatan') || text.includes('hapus semua tugas') || text.includes('kosongkan catatan')) {
+        todos = [];
+        saveTodos();
+        reply('Semua catatan sudah dihapus.');
+        return;
+      }
+      if (text.startsWith('hapus catatan ') || text.startsWith('hapus tugas ')) {
+        const target = text.replace(/^hapus (catatan|tugas)\s+/, '').trim();
+        const num = parseInt(target, 10);
+        if (!isNaN(num) && num >= 1 && num <= todos.length) {
+          const removed = todos.splice(num - 1, 1)[0];
+          saveTodos();
+          reply(`Catatan nomor ${num} ("${removed}") sudah dihapus.`);
+          return;
+        }
+        const idx = todos.findIndex(t => normalizeText(t).includes(target));
+        if (idx !== -1) {
+          const removed = todos.splice(idx, 1)[0];
+          saveTodos();
+          reply(`Catatan "${removed}" sudah dihapus.`);
+        } else {
+          reply(`Tidak ketemu catatan yang mengandung "${target}".`);
+        }
+        return;
+      }
+      if (text.includes('ringkasan jadwal') || text.includes('semua catatan') || text.includes('daftar catatan') || text.includes('lihat catatan')) {
+        if (todos.length === 0) {
+          reply('Belum ada catatan atau jadwal yang tersimpan.');
+        } else {
+          reply(`Ringkasan catatanmu (${todos.length} item): ${todos.map((t, i) => `${i + 1}. ${t}`).join('; ')}.`);
+        }
+        return;
+      }
+
+      // 2. Catat Memory / Simpan Obrolan / Catat Tugas
+      if (raw.includes('catat memory') || raw.includes('catat memori') || raw.includes('remember that')) {
+        const fact = cmd.replace(/catat memory|catat memori|remember that/gi, '').trim();
+        if (fact) {
+          memories.push(fact);
+          saveMemories();
+          reply(tReply(`Siap ${userName}, dicatat ke memory.`, 'Saved to memory.', '記憶に保存しました。'));
+        }
+        return;
+      }
+      if (raw.includes('simpan obrolan ini') || raw.includes('simpen obrolan ini')) {
+        if (lastUserSpeech) {
+          memories.push(lastUserSpeech);
+          saveMemories();
+          reply(tReply('Obrolan tadi sudah disimpan.', 'Last message saved.', 'さっきの会話を保存しました。'));
+        } else {
+          reply(tReply('Belum ada obrolan sebelumnya.', 'No previous message to save.', '保存する前の会話がありません。'));
+        }
+        return;
+      }
+      if (raw.startsWith('catat ')) {
+        const isi = cmd.slice(6).trim();
+        if (isi) {
+          todos.push(isi);
+          saveTodos();
+          reply(tReply(`Tercatat: "${isi}".`, 'Noted.', 'メモしました。'));
+        }
+        return;
+      }
+      lastUserSpeech = cmd;
+
+      // === 3. DETEKSI TANGGAL RELATIF DARI KALIMAT ===
+      let explicitDate = null;
+      let explicitLabel = '';
+      if (text.includes('lusa')) { explicitDate = getRelativeDate(2); explicitLabel = 'lusa'; }
+      else if (text.includes('besok')) { explicitDate = getRelativeDate(1); explicitLabel = 'besok'; }
+      else if (text.includes('kemarin') || text.includes('kemaren')) { explicitDate = getRelativeDate(-1); explicitLabel = 'kemarin'; }
+      else if (text.includes('hari ini')) { explicitDate = getRelativeDate(0); explicitLabel = 'hari ini'; }
+
+      // === 4. INTENT SCORING (Baca keseluruhan kalimat + konteks) ===
+      const countMatch = (kws) => kws.reduce((sum, kw) => sum + (hasSimilar(text, [kw]) ? 1 : 0), 0);
+
+      const scores = {
+        schedule: countMatch(['jadwal', 'acara', 'kegiatan', 'agenda', 'tugas', 'rencana', 'catatan', 'ngapain']) * 3
+          + (/\b\d{1,2}\b/.test(text) && !text.includes('jam') ? 2 : 0)
+          + (hasSimilar(text, ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember']) ? 2 : 0)
+          + (text.includes('bulan ini') ? 2 : 0),
+        dateRelative: explicitDate ? 5 : 0,
+        dateToday: countMatch(['tanggal', 'hari apa', 'date']) * 2 + (text.includes('sekarang') || text.includes('hari ini') ? 2 : 0),
+        monthToday: countMatch(['bulan', 'month']) * 2 + (text.includes('sekarang') && text.includes('bulan') ? 2 : 0),
+        yearToday: countMatch(['tahun', 'year']) * 2 + (text.includes('sekarang') && text.includes('tahun') ? 2 : 0),
+        timeToday: countMatch(['jam', 'pukul', 'time']) * 3 + (raw.includes('今何時') ? 5 : 0),
+        weather: countMatch(['cuaca', 'weather', 'hujan', 'panas', 'cerah', 'berawan']) * 3 + (raw.includes('天気') ? 5 : 0),
+        appsList: (text.includes('aplikasi apa') || text.includes('bisa buka apa') || text.includes('what apps')) ? 6 : 0,
+        openApp: (text.includes('buka') || text.includes('open') ? 2 : 0) + countMatch(['tiktok', 'instagram', 'whatsapp', 'spotify', 'youtube', 'musik']),
+        wiki: /^(apa itu|siapa|dimana|di mana|kapan|jelaskan|ceritakan|cari tahu|carikan)\b/i.test(text) ? 4 : 0
+      };
+
+      if (scores.schedule >= 3) {
+        scores.dateToday = 0;
+        scores.dateRelative = 0;
+        scores.monthToday = 0;
+      }
+      if (scores.dateRelative > 0) scores.dateToday = 0;
+
+      const bestIntent = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+      const topName = bestIntent[1] >= 2 ? bestIntent[0] : 'chat';
+
+      // --- JAWABAN JADWAL (Dukungan Konteks Tanggal + Bulan Ini) ---
+      if (topName === 'schedule') {
+        const stopWords = ['apa','aja','saja','gua','gue','aku','saya','ada','yang','di','pada','untuk','tanggal','bulan','tahun','jadwal','acara','kegiatan','agenda','tugas','rencana','catatan','berapa','kapan','ini','itu','ya','ga','tidak','dong','nih','besok','lusa','kemarin','kemaren','hari'];
+        let keywords = words.filter(w => w.length >= 1 && !stopWords.includes(w));
+
+        let useDate = explicitDate;
+        let useLabel = explicitLabel;
+
+        // Jika user cuma tanya "ada jadwal ga?" setelah sebelumnya tanya "besok hari apa?"
+        if (!useDate && keywords.length === 0 && chatContext.topic === 'date' && chatContext.targetDate) {
+          useDate = chatContext.targetDate;
+          useLabel = chatContext.label;
+        }
+
+        // Jika user tanya "bulan ini ada jadwal apa aja"
+        if (text.includes('bulan ini') && !useDate) {
+          const curMonth = new Date().toLocaleDateString('id-ID', { month: 'long' }).toLowerCase();
+          keywords.push(curMonth);
+          useLabel = `bulan ${curMonth}`;
+        }
+
+        chatContext = { topic: 'schedule', targetDate: useDate, label: useLabel };
+
+        const allMatches = findScheduleMatches(keywords, useDate);
+        if (allMatches.length > 0) {
+          const prefix = useLabel ? `Jadwal untuk ${useLabel}: ` : 'Yang tercatat untuk pertanyaanmu: ';
+          reply(`${prefix}${allMatches.join('; ')}.`);
+        } else if (todos.length > 0) {
+          const info = useLabel || keywords.join(' ');
+          reply(info
+            ? `Tidak ada catatan khusus untuk ${info}. Semua catatanmu saat ini: ${todos.join('; ')}.`
+            : `Semua catatanmu saat ini: ${todos.join('; ')}.`);
+        } else {
+          reply('Belum ada jadwal atau catatan yang tersimpan.');
+        }
+        return;
+      }
+
+      if (topName === 'dateRelative') {
+        chatContext = { topic: 'date', targetDate: explicitDate, label: explicitLabel };
+        reply(`${explicitLabel.charAt(0).toUpperCase() + explicitLabel.slice(1)} itu hari ${formatDateIndo(explicitDate)}.`);
+        return;
+      }
+
+      if (topName === 'yearToday') {
+        const thn = new Date().getFullYear();
+        reply(tReply(`Sekarang tahun ${thn}, ${userName}.`, `It is ${thn}.`, `今は${thn}年です。`));
+        return;
+      }
+      if (topName === 'monthToday') {
+        const now = new Date();
+        reply(tReply(
+          `Sekarang bulan ${now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}.`,
+          `It is ${now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.`,
+          `今は${now.getFullYear()}年${now.getMonth() + 1}月です。`
+        ));
+        return;
+      }
+      if (topName === 'dateToday') {
+        const now = new Date();
+        chatContext = { topic: 'date', targetDate: now, label: 'hari ini' };
+        reply(tReply(
+          `Hari ini ${formatDateIndo(now)}.`,
+          `Today is ${now.toDateString()}.`,
+          `今日は${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日です。`
+        ));
+        return;
+      }
+      if (topName === 'timeToday') {
+        const now = new Date();
+        const t = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+        reply(tReply(`Sekarang jam ${t}, ${userName}.`, `It is ${t}.`, `今は${t}です。`));
+        return;
+      }
+      if (topName === 'appsList') {
+        reply(tReply(
+          'Aku bisa membuka WhatsApp, Instagram, TikTok, Spotify, YouTube, dan file yang kamu simpan.',
+          'I can open WhatsApp, Instagram, TikTok, Spotify, YouTube, and your saved files.',
+          'WhatsApp、Instagram、TikTok、Spotify、YouTube、保存されたファイルを開けます。'
+        ));
+        return;
+      }
+      if (topName === 'weather') {
+        chatContext = { topic: 'weather', targetDate: null, label: '' };
+        const weatherReply = await getWeather();
+        reply(weatherReply);
+        return;
+      }
+
+      // Kalkulator Matematika
+      const calcResult = tryCalculate(text);
+      if (calcResult) {
+        reply(calcResult);
+        return;
+      }
+
+      // Buka Aplikasi
+      if (topName === 'openApp') {
+        if (hasSimilar(text, ['tiktok', 'tik tok']) || text === 'tt' || text.includes('buka tt')) {
+          reply(tReply('Membuka TikTok.', 'Opening TikTok.', 'TikTokを開きます。'));
+          window.open('https://www.tiktok.com', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['instagram', 'insta']) || text === 'ig' || text.includes('buka ig')) {
+          reply(tReply('Membuka Instagram.', 'Opening Instagram.', 'Instagramを開きます。'));
+          window.open('https://www.instagram.com', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['whatsapp', 'watsap']) || text === 'wa' || text.includes('buka wa')) {
+          const pesan = cmd.replace(/buka whatsapp|buka wa|whatsapp|wa|kirim pesan|kirim|tulis|ketik|pesan|bilang/gi, '').trim();
+          reply(tReply('Membuka WhatsApp.', 'Opening WhatsApp.', 'WhatsAppを開きます。'));
+          window.open(pesan ? `https://wa.me/?text=${encodeURIComponent(pesan)}` : 'https://wa.me/', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['spotify', 'musik', 'music', 'lagu'])) {
+          reply(tReply('Membuka Spotify.', 'Opening Spotify.', 'Spotifyを開きます。'));
+          window.open('https://open.spotify.com', '_blank');
+          return;
+        }
+        if (hasSimilar(text, ['youtube', 'yutub']) || text === 'yt' || text.includes('buka yt')) {
+          reply(tReply('Membuka YouTube.', 'Opening YouTube.', 'YouTubeを開きます。'));
+          window.open('https://www.youtube.com', '_blank');
+          return;
+        }
+      }
+
+      // Obrolan Santai & Kepribadian AI
+      if (text === aiName.toLowerCase() || hasSimilar(text, ['halo', 'hai', 'hello', 'hey', 'pagi', 'siang', 'sore', 'malam']) || raw.includes('こんにちは')) {
+        reply(tReply(
+          pickRandom([
+            `Halo ${userName}! Ada yang bisa dibantu?`,
+            `Iya ${userName}, mau tanya atau catat apa hari ini?`,
+            `Hai ${userName}! Siap bantu.`
+          ]),
+          `Hello ${userName}! How can I help?`,
+          `こんにちは ${userName}！何か手伝いましょうか？`
+        ));
+        return;
+      }
+      if (text.includes('apa kabar') || hasSimilar(text, ['kabar', 'how are you'])) {
+        reply(tReply(
+          `Sebagai AI aku tidak punya perasaan atau hari, tapi sistemku berjalan lancar dan siap bantu kamu, ${userName}!`,
+          `As an AI I don't have feelings, but everything is running smoothly and ready to help, ${userName}!`,
+          `AIなので感情はありませんが、システムは正常に動作していますよ、${userName}！`
+        ));
+        return;
+      }
+      if (text.includes('bisa apa') || text.includes('fitur apa') || text.includes('bantu apa')) {
+        reply(`Aku bisa setel pengingat notifikasi, ganti catatan/pengingat/memory kalau salah ngomong, cek jadwal/catatan, tambah atau hapus catatan lewat suara, hitung tanggal, cek cuaca, hitung matematika, cari info di DuckDuckGo & Wikipedia, cari isi file yang kamu upload, dan buka aplikasi seperti WhatsApp atau YouTube.`);
+        return;
+      }
+      if (hasSimilar(text, ['terima kasih', 'makasih', 'thanks', 'thank you', 'arigato'])) {
+        reply(tReply(
+          pickRandom([`Sama-sama, ${userName}!`, `Santai aja, ${userName}!`, `Sip, senang bisa bantu.`]),
+          `You're welcome, ${userName}!`,
+          `どういたしまして、${userName}！`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['keren', 'mantap', 'bagus', 'hebat', 'pintar', 'jago'])) {
+        reply(pickRandom([
+          `Terima kasih, ${userName}! Kalau ada fitur lain yang mau ditambah, tinggal bilang saja.`,
+          `Makasih! Sistem ini terus kita kembangkan bareng.`
+        ]));
+        return;
+      }
+      if (hasSimilar(text, ['bosan', 'bosen', 'gabut', 'bored'])) {
+        reply(tReply(
+          `Kalau lagi gabut, mau aku ceritain joke, bukain TikTok, atau dengerin musik di Spotify?`,
+          `If you're bored, want me to tell a joke or open YouTube?`,
+          `暇なら冗談を言いましょうか？`
+        ));
+        return;
+      }
+      if (text.includes('siapa kamu') || text.includes('nama kamu')) {
+        reply(tReply(
+          `Aku ${aiName}, asisten pribadi berbasis web kamu, ${userName}!`,
+          `I am ${aiName}, your web-based personal assistant!`,
+          `私はあなたのWebアシスタント、${aiName}です。`
+        ));
+        return;
+      }
+      if (hasSimilar(text, ['joke', 'lucu', 'lelucon', 'jokes'])) {
+        reply(tReply(
+          pickRandom([
+            'Kenapa ayam berkokok matanya merem? Karena udah hafal teksnya!',
+            'Kucing apa yang romantis? Kucing-ta padamu.',
+            'Kenapa keyboard tidak pernah jatuh? Karena selalu ada tombol Enter-nya.',
+            'Apa bedanya semut sama orang? Orang bisa kesemutan, semut nggak bisa keorangan.'
+          ]),
+          'Why do chickens close their eyes when crowing? Because they already memorized the script!',
+          '布団が吹っ飛んだ！'
+        ));
+        return;
+      }
+
+      // Cek Isi File Tersimpan & Memori User
+      const fileAnswer = searchInSavedFiles(cmd);
+      if (fileAnswer) {
+        reply(fileAnswer);
+        return;
+      }
+
+      const matchedMem = memories.find(m => m.toLowerCase().split(' ').filter(w => w.length > 3).some(w => text.includes(w)));
+      if (matchedMem) {
+        reply(`${matchedMem}.`);
+        return;
+      }
+
+      // DuckDuckGo dulu -> fallback Wikipedia jika DuckDuckGo kosong
+      if (topName === 'wiki') {
+        const ddgAnswer = await searchDuckDuckGo(cmd);
+        if (ddgAnswer) {
+          reply(ddgAnswer);
+          return;
+        }
+        const wikiAnswer = await searchWikipedia(cmd);
+        if (wikiAnswer) {
+          reply(wikiAnswer);
+          return;
+        }
+      }
+
+      // Fallback
+      reply(tReply(
+        pickRandom([
+          `Aku denger kok, ${userName}, tapi masih belum paham maksudnya. Coba pakai kata lain ya.`,
+          `Hmm, aku belum ngerti bagian itu, ${userName}. Mau tanya cuaca, tanggal, jadwal, pengingat, isi file, atau ganti/hapus catatan?`
+        ]),
+        `I'm not sure I understand that yet, ${userName}. Try asking about the weather, time, reminders, saved notes, files, or opening an app.`,
+        `すみません、${userName}。まだよくわかりませんでした。`
+      ));
+    }
+
+    // Input Ketik
+    const textInput = document.getElementById('textInput');
+    const sendBtn = document.getElementById('sendBtn');
+    sendBtn.addEventListener('click', () => {
+      const val = textInput.value.trim();
+      if (val) { textInput.value = ''; processCommand(val); }
+    });
+    textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBtn.click(); });
+
+    // Speech Recognition (Input selalu Bahasa Indonesia 'id-ID' + Mode Auto Anti Feedback Loop)
+    const micBtn = document.getElementById('micBtn');
+    const wakeToggleBtn = document.getElementById('wakeToggleBtn');
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      statusText.textContent = 'Browser tidak mendukung mic suara';
+      micBtn.disabled = true;
+      wakeToggleBtn.disabled = true;
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      function startSafe() {
+        if (isRecognizing || isSpeaking) return;
+        recognition.lang = 'id-ID';
+        try {
+          recognition.start();
+        } catch (e) {}
+      }
+
+      micBtn.addEventListener('click', () => {
+        showTab('chat');
+        recognition.continuous = isWakeMode;
+        startSafe();
+      });
+
+      wakeToggleBtn.addEventListener('click', () => {
+        isWakeMode = !isWakeMode;
+        if (isWakeMode) {
+          wakeToggleBtn.classList.add('on');
+          wakeToggleBtn.textContent = 'Auto: ON';
+          micBtn.classList.add('wake');
+          statusText.textContent = 'Auto aktif! Silakan bicara...';
+          recognition.continuous = true;
+          startSafe();
+        } else {
+          wakeToggleBtn.classList.remove('on');
+          wakeToggleBtn.textContent = 'Auto: OFF';
+          micBtn.classList.remove('wake');
+          statusText.textContent = 'Siap diajak ngobrol';
+          recognition.stop();
+        }
+      });
+
+      recognition.onstart = () => {
+        isRecognizing = true;
+        if (!isWakeMode) {
+          micBtn.classList.add('listening');
+          statusText.textContent = 'Mendengar... silakan bicara';
+        }
+      };
+
+      let silenceTimer = null;
+      let pendingTranscript = '';
+
+      recognition.onresult = (event) => {
+        if (isSpeaking) return; // Abaikan suara saat AI sedang bicara
+
+        const res = event.results[event.results.length - 1];
+        const transcript = res[0].transcript.trim();
+        if (!transcript) return;
+
+        if (!isWakeMode) {
+          if (res.isFinal) processCommand(transcript);
+          return;
+        }
+
+        statusText.textContent = `Terdengar: "${transcript}"`;
+        pendingTranscript = transcript;
+
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(() => {
+          if (isSpeaking) return;
+          const nameRegex = new RegExp(`\\b${aiName}\\b`, 'gi');
+          const cmd = pendingTranscript.replace(nameRegex, '').trim();
+          pendingTranscript = '';
+
+          showTab('chat');
+          processCommand(cmd || 'halo');
+        }, 1000);
+      };
+
+      recognition.onerror = (event) => {
+        isRecognizing = false;
+        statusText.textContent = 'Mic error: ' + event.error;
+      };
+
+      recognition.onend = () => {
+        isRecognizing = false;
+        micBtn.classList.remove('listening');
+        if (isWakeMode && !isSpeaking) {
+          setTimeout(() => startSafe(), 300);
+        } else if (!isWakeMode) {
+          statusText.textContent = 'Siap diajak ngobrol';
+        }
       };
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const teks = input.value.trim();
-      if (!teks) return;
+    // Simpan Pengaturan
+    saveSettingsBtn.addEventListener('click', () => {
+      userName = userNameInput.value.trim() || 'Bos';
+      aiName = aiNameInput.value.trim() || 'Jarvis';
+      savedLang = langSelect.value;
+      savedVoiceName = voiceSelect.value;
+      savedPitch = parseFloat(pitchRange.value);
+      savedRate = parseFloat(rateRange.value);
 
-      tambahPesan(teks, 'user');
-      input.value = '';
-      sendBtn.disabled = true;
+      localStorage.setItem('asistenUserName', userName);
+      localStorage.setItem('asistenAiName', aiName);
+      localStorage.setItem('asistenLang', savedLang);
+      localStorage.setItem('asistenVoiceName', savedVoiceName);
+      localStorage.setItem('asistenPitch', savedPitch);
+      localStorage.setItem('asistenRate', savedRate);
 
-      const responReminder = cekPerintahPengingat(teks);
-      if (responReminder) {
-        tambahPesan(responReminder, 'bot');
+      titleText.textContent = `Asisten ${aiName}`;
+      if (recognition) recognition.lang = 'id-ID';
+      showTab('chat');
+      reply(tReply(`Pengaturan disimpan, ${userName}!`, `Settings saved!`, `設定を保存しました。`));
+    });
+
+    // --- Tema UI (Default / Liquid Glass) ---
+    const themeSelect = document.getElementById('themeSelect');
+
+    function applyTheme(theme) {
+      document.body.classList.toggle('theme-glass', theme === 'glass');
+    }
+
+    const savedTheme = localStorage.getItem('asistenTheme') || 'default';
+    themeSelect.value = savedTheme;
+    applyTheme(savedTheme);
+
+    themeSelect.addEventListener('change', () => {
+      const val = themeSelect.value;
+      localStorage.setItem('asistenTheme', val);
+      applyTheme(val);
+    });
+
+    // --- Custom Background Foto + Kontrol Posisi & Zoom ---
+    const bgUpload = document.getElementById('bgUpload');
+    const resetBgBtn = document.getElementById('resetBgBtn');
+    const bgPosX = document.getElementById('bgPosX');
+    const bgPosY = document.getElementById('bgPosY');
+    const bgZoom = document.getElementById('bgZoom');
+
+    let savedBgX = localStorage.getItem('asistenBgPosX') || '50';
+    let savedBgY = localStorage.getItem('asistenBgPosY') || '50';
+    let savedBgZoom = localStorage.getItem('asistenBgZoom') || '100';
+
+    bgPosX.value = savedBgX;
+    bgPosY.value = savedBgY;
+    bgZoom.value = savedBgZoom;
+
+    function applySavedBg() {
+      const savedBg = localStorage.getItem('asistenBgImage');
+      if (savedBg) {
+        document.body.style.backgroundImage = `linear-gradient(rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url('${savedBg}')`;
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundAttachment = 'fixed';
+        document.body.style.backgroundPosition = `${bgPosX.value}% ${bgPosY.value}%`;
+        document.body.style.backgroundSize = bgZoom.value === '100' ? 'cover' : `${bgZoom.value}% auto`;
       } else {
-        const loading = renderPesan('Mencari info...', 'bot', config.namaBot);
-        const hasil = await cariInfo(teks);
-        loading.remove();
-        tambahPesan(hasil.teks, 'bot', hasil.sumber);
+        document.body.style.backgroundImage = '';
+        document.body.style.backgroundSize = '';
+        document.body.style.backgroundPosition = '';
       }
+    }
+    applySavedBg();
 
-      sendBtn.disabled = false;
-      input.focus();
+    [bgPosX, bgPosY, bgZoom].forEach(el => {
+      el.addEventListener('input', () => {
+        localStorage.setItem('asistenBgPosX', bgPosX.value);
+        localStorage.setItem('asistenBgPosY', bgPosY.value);
+        localStorage.setItem('asistenBgZoom', bgZoom.value);
+        applySavedBg();
+      });
     });
 
-    // Event Pengaturan
-    openSettings.addEventListener('click', () => {
-      setNamaUser.value = config.namaUser;
-      setNamaBot.value = config.namaBot;
-      setBgUrl.value = config.bgUrl;
-      modal.classList.add('open');
-    });
-    closeSettings.addEventListener('click', () => modal.classList.remove('open'));
-    saveSettings.addEventListener('click', () => {
-      config.namaUser = setNamaUser.value.trim() || 'Master';
-      config.namaBot = setNamaBot.value.trim() || 'Valerie';
-      config.bgUrl = setBgUrl.value.trim();
-      localStorage.setItem('valerie_config', JSON.stringify(config));
-      applyConfig();
-      modal.classList.remove('open');
-    });
-    clearChat.addEventListener('click', () => {
-      historyChat = [];
-      localStorage.removeItem('valerie_history');
-      muatRiwayat();
-      modal.classList.remove('open');
+    bgUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          localStorage.setItem('asistenBgImage', reader.result);
+          bgPosX.value = 50; bgPosY.value = 50; bgZoom.value = 100;
+          localStorage.setItem('asistenBgPosX', '50');
+          localStorage.setItem('asistenBgPosY', '50');
+          localStorage.setItem('asistenBgZoom', '100');
+          applySavedBg();
+        } catch (err) {
+          alert('Ukuran foto terlalu besar! Coba pilih foto yang lebih kecil.');
+        }
+      };
+      reader.readAsDataURL(file);
     });
 
-    applyConfig();
-    muatRiwayat();
+    resetBgBtn.addEventListener('click', () => {
+      localStorage.removeItem('asistenBgImage');
+      bgUpload.value = '';
+      applySavedBg();
+    });
 
+    // --- Custom File Suara (MP3/WAV) ---
+    const audioUpload = document.getElementById('audioUpload');
+    const testCustomAudioBtn = document.getElementById('testCustomAudioBtn');
+    const resetAudioBtn = document.getElementById('resetAudioBtn');
+    let customAudioData = localStorage.getItem('asistenCustomAudio') || '';
+
+    function playCustomAudio() {
+      if (!customAudioData) return false;
+      const audio = new Audio(customAudioData);
+      audio.play().catch(() => {});
+      return true;
+    }
+
+    audioUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          localStorage.setItem('asistenCustomAudio', reader.result);
+          customAudioData = reader.result;
+          alert('File suara berhasil disimpan!');
+        } catch (err) {
+          alert('Ukuran file audio terlalu besar! Pakai klip pendek (di bawah 2 MB).');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    testCustomAudioBtn.addEventListener('click', () => {
+      if (!playCustomAudio()) alert('Belum ada file suara yang di-upload.');
+    });
+
+    resetAudioBtn.addEventListener('click', () => {
+      localStorage.removeItem('asistenCustomAudio');
+      customAudioData = '';
+      audioUpload.value = '';
+      alert('File suara dihapus.');
+    });
+
+    // Daftarkan Service Worker untuk PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
