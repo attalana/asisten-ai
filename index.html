@@ -1789,6 +1789,7 @@
       audioUpload.value = '';
       alert('File suara dihapus.');
     });
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
   </script>
 </body>
 </html>
